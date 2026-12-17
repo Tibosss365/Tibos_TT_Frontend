@@ -5,7 +5,6 @@ import { useTicketStore } from '../stores/ticketStore'
 import { useUserStore } from '../stores/userStore'
 import { useUiStore } from '../stores/uiStore'
 import { useAdminStore } from '../stores/adminStore'
-import { useKnowledgeStore } from '../stores/knowledgeStore'
 import { useFeatureStore } from '../stores/featureStore'
 import { Card, CardHeader } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
@@ -114,38 +113,32 @@ const ISSUE_CATEGORY_ALIASES = {
 }
 
 // ── Smart KB suggestions sidebar ─────────────────────────────────────────────
-function KbSuggestions({ subject, description }) {
-  const { fetchArticles } = useKnowledgeStore()
+function KbSuggestions({ subject }) {
   const [hits, setHits]   = useState([])
   const [loading, setLoading] = useState(false)
   const [available, setAvailable] = useState(true)
   const timerRef = useRef(null)
-  const navigate = useNavigate()
 
-  const query = [subject, description].filter(Boolean).join(' ').trim()
+  const query = (subject || '').trim()
 
   useEffect(() => {
     clearTimeout(timerRef.current)
     if (!available || query.length < 5) { setHits([]); return }
+    let current = true
     timerRef.current = setTimeout(async () => {
       setLoading(true)
       try {
-        if (typeof fetchArticles === 'function') {
-          await fetchArticles({ search: query, page: 1, page_size: 4, language: 'en' })
-          const storeArticles = useKnowledgeStore.getState().articles || []
-          setHits(storeArticles.slice(0, 4))
-        }
+        const found = await api.get(`/kb/suggestions?subject=${encodeURIComponent(query.slice(0, 300))}`)
+        if (current) setHits(Array.isArray(found) ? found : [])
       } catch (err) {
-        if (err?.message?.includes('404') || err?.message === 'Not Found') {
-          setAvailable(false)
-        }
+        if (err?.message?.includes('404') || err?.message === 'Not Found') setAvailable(false)
         console.warn('KbSuggestions search error:', err)
       } finally {
         setLoading(false)
       }
     }, 600)
-    return () => clearTimeout(timerRef.current)
-  }, [query, fetchArticles, available])
+    return () => { current = false; clearTimeout(timerRef.current) }
+  }, [query, available])
 
   if (!available || !query || query.length < 5) return null
 
@@ -165,23 +158,20 @@ function KbSuggestions({ subject, description }) {
         <div className="space-y-2">
           <p className="text-[11px] t-muted mb-2">These articles may already answer your question:</p>
           {hits.map(art => (
-            <button
+            <a
               key={art.id}
-              type="button"
-              onClick={() => navigate(`/knowledge/article/${art.slug}`)}
+              href={art.url || `/knowledge/article/${art.slug}`}
+              target="_blank"
+              rel="noreferrer"
               className="w-full flex items-start gap-2.5 px-3 py-2.5 rounded-xl border border-glass bg-black/3 dark:bg-white/3 text-left hover:bg-indigo-500/5 hover:border-indigo-500/30 transition-all group"
             >
               <BookOpen size={13} className="text-indigo-400 flex-shrink-0 mt-0.5" />
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-semibold t-main group-hover:text-indigo-400 transition-colors truncate">{art.title}</p>
-                {art.category && (
-                  <p className="text-[10px] t-muted mt-0.5">
-                    {art.category?.translations?.[0]?.name || ''}
-                  </p>
-                )}
+                <p className="text-[10px] t-muted mt-0.5 truncate">{art.excerpt}</p>
               </div>
               <ExternalLink size={11} className="text-indigo-400 opacity-0 group-hover:opacity-100 flex-shrink-0 mt-0.5 transition-opacity" />
-            </button>
+            </a>
           ))}
           <p className="text-[10px] t-muted pt-1">
             If none of these help, continue filling the form below.
@@ -1109,7 +1099,7 @@ export default function NewTicket() {
 
         {/* Sidebar */}
         <div className="space-y-3">
-          <KbSuggestions subject={form.subject} description={form.description} />
+          <KbSuggestions subject={form.subject} />
 
           {/* SLA info */}
           <Card>

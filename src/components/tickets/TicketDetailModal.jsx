@@ -22,6 +22,7 @@ import { looksLikeHtml, htmlToText } from '../../utils/htmlContent'
 import { EmailBody } from './EmailBody'
 import SourceBadge from './SourceBadge'
 import OwnersInput from './OwnersInput'
+import SuggestedArticles from './SuggestedArticles'
 
 const TIMELINE_STYLES = {
   created:   { dot: 'bg-blue-500',    label: 'Opened' },
@@ -283,6 +284,9 @@ function RequesterPanel({ ticket, isEditing, edits, set, agents, groups, categor
           </label>
         </div>
       </div>
+
+      {/* Knowledge articles that fit this ticket (staff only) */}
+      {!hideActions && <SuggestedArticles ticket={ticket} />}
 
       {/* Account owners — CC'd when this ticket is created, resolved or closed */}
       <div className="p-4 border-b border-glass">

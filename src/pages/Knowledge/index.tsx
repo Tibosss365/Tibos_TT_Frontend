@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { BookOpen, Plus, BarChart3, Filter } from 'lucide-react'
 import { useKnowledgeStore } from '../../stores/knowledgeStore'
 import { useUserStore } from '../../stores/userStore'
+import { useUiStore } from '../../stores/uiStore'
+import { api } from '../../api/client'
 import { ArticleCard } from '../../components/knowledge/ArticleCard'
 import { ArticleEditor } from '../../components/knowledge/ArticleEditor'
 import { CategoryTree } from '../../components/knowledge/CategoryTree'
@@ -65,6 +67,22 @@ export default function KnowledgePage() {
   // ── Handlers ──────────────────────────────────────────────────────────────
   const openNew = () => { setEditing(null); setEditorOpen(true) }
 
+  const { addToast } = useUiStore()
+  const [importing, setImporting] = useState(false)
+  // Official Microsoft help links, for suggestions on tickets. Safe to press again: only missing ones are added.
+  const addMicrosoft = async () => {
+    setImporting(true)
+    try {
+      const { added } = await api.post('/kb/import-microsoft', {})
+      addToast(added ? `${added} Microsoft articles added` : 'All Microsoft articles are already here', 'success')
+      await fetchArticles({ language, page, page_size: PAGE_SIZE })
+    } catch (e: any) {
+      addToast(e.message, 'error')
+    } finally {
+      setImporting(false)
+    }
+  }
+
   const openEdit = (article: ArticleListItem) => {
     // Load full article then open editor
     useKnowledgeStore.getState().fetchArticle(article.id).then(() => {
@@ -124,6 +142,15 @@ export default function KnowledgePage() {
             <h1 className="text-xl font-bold t-main">Knowledge Base</h1>
             <p className="text-sm t-muted mt-0.5">Articles, guides, and FAQs</p>
           </div>
+          {isAdmin && (
+            <button
+              onClick={addMicrosoft}
+              disabled={importing}
+              className="btn-ghost ml-auto flex items-center gap-2 px-4 py-2 text-sm font-semibold flex-shrink-0 disabled:opacity-50"
+            >
+              <BookOpen size={16} /> {importing ? 'Adding…' : 'Add Microsoft articles'}
+            </button>
+          )}
           {isStaff && (
             <button
               onClick={openNew}

@@ -508,6 +508,17 @@ export const useTicketStore = create(
         const data = await api.put(`/tickets/${existing?._uuid}/tasks`, { items })
         get()._mergeTicket(existing?._uuid, normalizeTicket(data))
       },
+      // Several at once in one request (e.g. the steps of a runbook).
+      addTasks: async (ticketId, titles) => {
+        const existing = get().tickets.find(t => t.id === ticketId)
+        const stamp = Date.now()
+        const added = titles.map((title, i) => ({
+          title, id: `task-${stamp}-${i}`, done: false, dueDate: '', assignee: '', createdAt: new Date().toISOString(),
+        }))
+        const items = [...(existing?.tasks || []), ...added]
+        const data = await api.put(`/tickets/${existing?._uuid}/tasks`, { items })
+        get()._mergeTicket(existing?._uuid, normalizeTicket(data))
+      },
       toggleTask: async (ticketId, taskId) => {
         const existing = get().tickets.find(t => t.id === ticketId)
         const items = (existing?.tasks || []).map(tk => tk.id === taskId ? { ...tk, done: !tk.done } : tk)
