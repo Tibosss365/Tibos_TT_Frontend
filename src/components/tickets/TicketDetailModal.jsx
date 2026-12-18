@@ -228,7 +228,7 @@ function SlaCountdown({ ticket, slaSettings }) {
 }
 
 // ── Requester Details Sidebar ─────────────────────────────────────────────────
-function RequesterPanel({ ticket, isEditing, edits, set, agents, groups, categories, slaSettings, onEdit, onSave, onCancel, onDelete, hideActions, isDeleting }) {
+function RequesterPanel({ showArticles, ticket, isEditing, edits, set, agents, groups, categories, slaSettings, onEdit, onSave, onCancel, onDelete, hideActions, isDeleting }) {
   const t = useT()
   const initials = (ticket.submitter || ticket.contactName || '?')
     .split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2)
@@ -286,7 +286,7 @@ function RequesterPanel({ ticket, isEditing, edits, set, agents, groups, categor
       </div>
 
       {/* Knowledge articles that fit this ticket (staff only) */}
-      {!hideActions && <SuggestedArticles ticket={ticket} />}
+      {!hideActions && showArticles && <SuggestedArticles ticket={ticket} />}
 
       {/* Account owners — CC'd when this ticket is created, resolved or closed */}
       <div className="p-4 border-b border-glass">
@@ -1258,425 +1258,429 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
 
               {/* ── Conversations ── */}
               {activeTab === 'conversations' && (
-                <div className="space-y-3">
+                <div className="flex flex-col xl:flex-row gap-4 items-start">
+                <div className="space-y-3 min-w-0 flex-1 w-full">
 
-                  {/* ── Ticket Attachments panel ── */}
-                  {(liveTicket.attachments || []).length > 0 && (
-                    <div className="p-3 rounded-xl border border-glass bg-black/3 dark:bg-white/3">
-                      <div className="flex items-center gap-1.5 mb-2 text-[10px] font-bold t-sub uppercase tracking-wider">
-                        <Paperclip size={11} /> Attachments ({liveTicket.attachments.length})
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {liveTicket.attachments.map(att => (
-                          <AttachmentRow key={att.id} att={att} ticketUuid={liveTicket._uuid} compact />
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* ── Timeline ── */}
-                  <div className="space-y-2">
-                    {(liveTicket.timeline || []).length === 0 && (
-                      <div className="text-sm t-muted text-center py-8">No activity yet</div>
-                    )}
-                    {(liveTicket.timeline || []).map((ev, i) => {
-                      const style    = TIMELINE_STYLES[ev.type] || { dot: 'bg-black/20 dark:bg-white/30', label: '' }
-                      const isEmailOut = ev.type === 'email_out'
-                      const isEmailIn  = ev.type === 'email_in'
-                      const isComment  = ev.type === 'comment'
-                      const isEmail    = isEmailOut || isEmailIn
-                      // Replies people sent in (and every email in conversation-only mode) start open,
-                      // each showing just that person's own message; our automatic status emails start
-                      // closed. Clicking a header flips whichever state it is in.
-                      const isExpanded = (conversationOnly || isEmailIn) ? !collapsedEmails.has(i) : collapsedEmails.has(i)
-
-                      /* ── Email bubble (in or out) ── */
-                      if (isEmail) {
-                        return (
-                          <div key={i} className={`rounded-xl border overflow-hidden ${
-                            isEmailOut
-                              ? 'border-sky-500/30 bg-sky-500/5'
-                              : 'border-teal-500/30 bg-teal-500/5'
-                          }`}>
-                            {/* Email header row */}
-                            <div
-                              className="flex items-start justify-between gap-2 px-3 py-2.5 cursor-pointer hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-                              onClick={() => {
-                                setCollapsedEmails(prev => {
-                                  const next = new Set(prev)
-                                  if (next.has(i)) next.delete(i); else next.add(i)
-                                  return next
-                                })
-                              }}
-                            >
-                              <div className="flex items-center gap-2 min-w-0">
-                                {isEmailOut
-                                  ? <Send size={12} className="text-sky-500 flex-shrink-0" />
-                                  : <MailOpen size={12} className="text-teal-500 flex-shrink-0" />
-                                }
-                                <div className="min-w-0">
-                                  <div className="flex items-center gap-2 flex-wrap">
-                                    <span className={`text-[10px] font-bold uppercase tracking-wider ${isEmailOut ? 'text-sky-500' : 'text-teal-500'}`}>
-                                      {isEmailOut ? 'Email Sent' : 'Email Received'}
-                                    </span>
-                                    {isEmailIn && ev.from && (
-                                      <span className="text-[11px] font-semibold t-main truncate max-w-[180px]">{ev.from}</span>
-                                    )}
-                                    {isEmailOut && ev.to && (
-                                      <span className="text-[11px] t-muted truncate max-w-[180px]">→ {ev.to}</span>
-                                    )}
-                                  </div>
-                                  {ev.subject && (
-                                    <p className="text-xs font-medium t-main mt-0.5 truncate">{ev.subject}</p>
-                                  )}
-                                  {!isExpanded && (
-                                    <p className="text-[11px] t-muted mt-0.5 line-clamp-1">
-                                      {(ev.text || '').replace(/<[^>]+>/g, '').slice(0, 100)}
-                                    </p>
-                                  )}
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-2 flex-shrink-0">
-                                <span className="text-[10px] t-sub">{timeAgo(ev.ts)}</span>
-                                <span className="text-[10px] t-muted">{isExpanded ? '▲' : '▼'}</span>
-                              </div>
-                            </div>
-
-                            {/* Expanded body */}
-                            {isExpanded && (
-                              <>
-                                {/* Meta row */}
-                                <div className="px-3 py-1.5 space-y-0.5" style={{ borderTop: '1px solid rgba(0,0,0,0.08)', borderBottom: '1px solid rgba(0,0,0,0.08)' }}>
-                                  {ev.from && <div className="text-[11px] t-muted"><span className="font-semibold t-sub">From:</span> {ev.from}</div>}
-                                  {ev.to   && <div className="text-[11px] t-muted"><span className="font-semibold t-sub">To:</span> {ev.to}</div>}
-                                  {ev.cc   && <div className="text-[11px] t-muted"><span className="font-semibold t-sub">CC:</span> {ev.cc}</div>}
-                                </div>
-
-                                {/* Body — full HTML (including any quoted trail the sender's
-                                    mail client attached), sanitized like the email preview. */}
-                                <EmailBody html={ev.text} className="px-3 py-3 email-body text-xs t-main leading-relaxed" />
-
-                                {/* Reply actions (only on received emails, staff only) */}
-                                {isEmailIn && !isEndUser && (
-                                  <div className="flex items-center gap-2 px-3 py-2" style={{ borderTop: '1px solid rgba(0,0,0,0.08)' }}>
-                                    <button
-                                      onClick={() => openReply(ev, false)}
-                                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/10 text-sky-500 border border-sky-500/25 hover:bg-sky-500/20 transition-all"
-                                    >
-                                      <Mail size={12} /> Reply
-                                    </button>
-                                    <button
-                                      onClick={() => openReply(ev, true)}
-                                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-glass t-muted hover:t-main hover:bg-white/5 transition-all"
-                                    >
-                                      <Mail size={12} /> Reply All
-                                    </button>
-                                    <button
-                                      onClick={() => {
-                                        setComposeMode('email')
-                                        setComposeTo(liveTicket.email || '')
-                                        setComposeCc('')
-                                        setComposeSubject(`Fwd: ${ev.subject || liveTicket.subject || ''}`)
-                                        setComposeBody(`\n\n---------- Forwarded Message ----------\nFrom: ${ev.from || ''}\n\n${(ev.text || '').replace(/<[^>]+>/g, '')}`)
-                                      }}
-                                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-glass t-muted hover:t-main hover:bg-white/5 transition-all"
-                                    >
-                                      <Send size={12} /> Forward
-                                    </button>
-                                  </div>
-                                )}
-                              </>
-                            )}
+                      {/* ── Ticket Attachments panel ── */}
+                      {(liveTicket.attachments || []).length > 0 && (
+                        <div className="p-3 rounded-xl border border-glass bg-black/3 dark:bg-white/3">
+                          <div className="flex items-center gap-1.5 mb-2 text-[10px] font-bold t-sub uppercase tracking-wider">
+                            <Paperclip size={11} /> Attachments ({liveTicket.attachments.length})
                           </div>
-                        )
-                      }
-
-                      /* ── Regular timeline event ── */
-                      return (
-                        <div key={i} className="flex gap-3">
-                          <div className="flex flex-col items-center">
-                            <div className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${style.dot}`} />
-                            {i < (liveTicket.timeline||[]).length - 1 && (
-                              <div className="w-px flex-1 bg-black/5 dark:bg-white/6 mt-1 min-h-[12px]" />
-                            )}
-                          </div>
-                          <div className={`pb-3 flex-1 min-w-0 ${isComment ? 'bg-indigo-500/5 border border-indigo-500/20 rounded-xl p-3 -mt-0.5' : ''}`}>
-                            <div className="flex items-center gap-2 mb-0.5">
-                              {ev.author && <span className="text-[10px] font-bold t-sub">{ev.author}</span>}
-                              {style.label && <span className="text-[10px] t-sub opacity-60">· {style.label}</span>}
-                              <span className="text-[10px] t-sub opacity-60 ml-auto">{timeAgo(ev.ts)}</span>
-                            </div>
-                            <div className="text-xs t-main leading-relaxed" dangerouslySetInnerHTML={{ __html: ev.text }} />
+                          <div className="flex flex-wrap gap-2">
+                            {liveTicket.attachments.map(att => (
+                              <AttachmentRow key={att.id} att={att} ticketUuid={liveTicket._uuid} compact />
+                            ))}
                           </div>
                         </div>
-                      )
-                    })}
-                  </div>
+                      )}
 
-                  {/* ── Compose area ── */}
-                  <div className="pt-3 border-t border-glass space-y-2">
-
-                    {/* Mode toggle buttons */}
-                    {!isEndUser && (
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={openNewEmail}
-                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
-                            composeMode === 'email'
-                              ? 'bg-sky-500/15 text-sky-500 border-sky-500/40'
-                              : 'border-glass t-muted hover:text-sky-500 hover:border-sky-500/30 hover:bg-sky-500/5'
-                          }`}
-                        >
-                          <Mail size={12} /> New Email
-                        </button>
-                        <button
-                          onClick={() => { setComposeMode('comment'); setComposeTo(''); setComposeCc(''); setComposeSubject(''); setComposeBody('') }}
-                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
-                            composeMode === 'comment'
-                              ? 'bg-indigo-500/15 text-indigo-400 border-indigo-500/40'
-                              : 'border-glass t-muted hover:t-main hover:bg-white/5'
-                          }`}
-                        >
-                          <MessageSquare size={12} /> Add Comment
-                        </button>
-                      </div>
-                    )}
-
-                    {/* Hidden file input for attach button */}
-                    <input
-                      ref={attachFileRef}
-                      type="file"
-                      multiple
-                      accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.log,.zip"
-                      className="hidden"
-                      onChange={e => { addComposeFiles(e.target.files); e.target.value = '' }}
-                    />
-
-                    {/* Email compose form */}
-                    {composeMode === 'email' ? (
+                      {/* ── Timeline ── */}
                       <div className="space-y-2">
-                        <div className="text-[10px] font-bold t-sub uppercase tracking-wider flex items-center gap-2">
-                          <Mail size={11} className="text-sky-500" />
-                          <span className="text-sky-500">Email Customer</span>
-                          <button
-                            onClick={() => { setComposeMode('comment'); setComposeFiles([]) }}
-                            className="ml-auto text-[10px] t-muted hover:t-main"
-                          >✕ Cancel</button>
-                        </div>
-
-                        {/* To — always the ticket's own requester; replies must thread into
-                            the existing conversation, so this isn't freely editable. */}
-                        <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-semibold t-sub w-6">To</span>
-                          <input
-                            className="glass-input flex-1 text-xs py-1.5 opacity-70 cursor-not-allowed"
-                            value={composeTo || 'No email on this ticket'}
-                            readOnly
-                          />
-                        </div>
-
-                        {/* CC — additional recipients on top of any account owners already cc'd */}
-                        <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-semibold t-sub w-6">CC</span>
-                          <input
-                            className="glass-input flex-1 text-xs py-1.5"
-                            value={composeCc}
-                            onChange={e => setComposeCc(e.target.value)}
-                            placeholder="cc@example.com (optional)"
-                          />
-                        </div>
-
-                        {/* BCC — blind-copied, never visible to To/CC recipients */}
-                        <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-semibold t-sub w-6">BCC</span>
-                          <input
-                            className="glass-input flex-1 text-xs py-1.5"
-                            value={composeBcc}
-                            onChange={e => setComposeBcc(e.target.value)}
-                            placeholder="bcc@example.com (optional)"
-                          />
-                        </div>
-
-                        {/* Subject is fixed by the backend ("[TICKET-ID] Update on your ticket")
-                            so this replies into the same thread — shown for reference only. */}
-                        <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-semibold t-sub w-6">Re</span>
-                          <input
-                            className="glass-input flex-1 text-xs py-1.5 opacity-70 cursor-not-allowed"
-                            value={`[${ticket.id}] ${composeSubject}`}
-                            readOnly
-                          />
-                        </div>
-
-                        {/* Body — rich formatting toolbar, paste-aware (screenshots become
-                            attachments, pasted email HTML keeps its formatting/trail) */}
-                        <RichDescription
-                          value={composeBody}
-                          onChange={setComposeBody}
-                          toolbar
-                          onImagePaste={file => addComposeFiles([file])}
-                          placeholder="Write your email message… (paste screenshots directly)"
-                        />
-
-                        {/* Attached files preview */}
-                        {composeFiles.length > 0 && (
-                          <ComposeFileList files={composeFiles} onRemove={removeComposeFile} />
+                        {(liveTicket.timeline || []).length === 0 && (
+                          <div className="text-sm t-muted text-center py-8">No activity yet</div>
                         )}
+                        {(liveTicket.timeline || []).map((ev, i) => {
+                          const style    = TIMELINE_STYLES[ev.type] || { dot: 'bg-black/20 dark:bg-white/30', label: '' }
+                          const isEmailOut = ev.type === 'email_out'
+                          const isEmailIn  = ev.type === 'email_in'
+                          const isComment  = ev.type === 'comment'
+                          const isEmail    = isEmailOut || isEmailIn
+                          // Replies people sent in (and every email in conversation-only mode) start open,
+                          // each showing just that person's own message; our automatic status emails start
+                          // closed. Clicking a header flips whichever state it is in.
+                          const isExpanded = (conversationOnly || isEmailIn) ? !collapsedEmails.has(i) : collapsedEmails.has(i)
 
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => attachFileRef.current?.click()}
-                            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs border border-glass t-muted hover:t-main hover:bg-white/5 transition-all"
-                            title="Attach file"
-                          >
-                            <Paperclip size={12} /> Attach
-                          </button>
-                          {/* Canned Response picker — inserts into the email body */}
-                          {cannedResponses.length > 0 && (
-                            <div className="relative" ref={emailCannedRef}>
-                              <button
-                                type="button"
-                                onClick={() => setEmailCannedOpen(v => !v)}
-                                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs border border-glass t-muted hover:t-main hover:bg-indigo-500/5 hover:border-indigo-500/30 transition-all"
-                                title="Insert canned response"
-                              >
-                                <BookOpen size={12} /> Canned
-                              </button>
-                              {emailCannedOpen && (
-                                <div className="absolute bottom-full mb-1 left-0 z-50 w-72 rounded-xl border border-glass shadow-glass-lg animate-fade-in overflow-hidden" style={{ background: 'var(--c-card-bg)' }}>
-                                  <div className="px-3 py-2 border-b border-glass text-[10px] font-bold t-sub uppercase tracking-wider">Canned Responses</div>
-                                  <div className="max-h-48 overflow-y-auto">
-                                    {cannedResponses.map(cr => (
-                                      <button
-                                        key={cr.id}
-                                        type="button"
-                                        onClick={() => {
-                                          const body = cr.body
-                                            .replace(/{contact_name}/g, liveTicket.submitter || '')
-                                            .replace(/{ticket_id}/g, liveTicket.id || '')
-                                            .replace(/{agent_name}/g, currentUser?.name || '')
-                                          setComposeBody(prev => prev ? `${prev}<br/><br/>${body}` : body)
-                                          setEmailCannedOpen(false)
-                                        }}
-                                        className="w-full text-left px-3 py-2.5 hover:bg-indigo-500/5 transition-colors border-b border-glass last:border-0"
-                                      >
-                                        <div className="text-xs font-semibold t-main">{cr.title}</div>
-                                        <div className="text-[10px] t-muted mt-0.5 line-clamp-2 whitespace-pre-line">{cr.body}</div>
-                                      </button>
-                                    ))}
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          )}
-                          <div className="flex-1" />
-                          <button
-                            onClick={() => { setComposeMode('comment'); setComposeFiles([]) }}
-                            className="px-3 py-1.5 rounded-lg text-xs t-muted hover:t-main transition-colors"
-                          >Cancel</button>
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            onClick={handleSendEmail}
-                            disabled={!composeTo.trim() || !composeBody.trim() || uploading}
-                            title={!composeTo.trim() ? 'This ticket has no requester email on file' : undefined}
-                          >
-                            {uploading ? <SpinIcon size={13} className="animate-spin" /> : <Send size={13} />}
-                            {uploading ? 'Uploading…' : 'Send Email'}
-                          </Button>
-                        </div>
-                      </div>
-                    ) : (
-                      /* Internal comment form */
-                      <>
-                        <div className={labelCls}>{t('addComment')}</div>
-                        <textarea
-                          value={comment}
-                          onChange={e => setComment(e.target.value)}
-                          onPaste={handleComposePaste}
-                          className="glass-input w-full text-sm resize-none"
-                          rows={3}
-                          placeholder="Write a comment… (paste screenshots directly with Ctrl+V)"
-                        />
-
-                        {/* Attached files preview */}
-                        {composeFiles.length > 0 && (
-                          <ComposeFileList files={composeFiles} onRemove={removeComposeFile} />
-                        )}
-
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => attachFileRef.current?.click()}
-                              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs border border-glass t-muted hover:t-main hover:bg-white/5 transition-all"
-                              title="Attach file"
-                            >
-                              <Paperclip size={12} /> Attach
-                            </button>
-                            {/* Canned Response picker */}
-                            {!isEndUser && cannedResponses.length > 0 && (
-                              <div className="relative" ref={cannedRef}>
-                                <button
-                                  type="button"
-                                  onClick={() => setCannedOpen(v => !v)}
-                                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs border border-glass t-muted hover:t-main hover:bg-indigo-500/5 hover:border-indigo-500/30 transition-all"
-                                  title="Insert canned response"
+                          /* ── Email bubble (in or out) ── */
+                          if (isEmail) {
+                            return (
+                              <div key={i} className={`rounded-xl border overflow-hidden ${
+                                isEmailOut
+                                  ? 'border-sky-500/30 bg-sky-500/5'
+                                  : 'border-teal-500/30 bg-teal-500/5'
+                              }`}>
+                                {/* Email header row */}
+                                <div
+                                  className="flex items-start justify-between gap-2 px-3 py-2.5 cursor-pointer hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                                  onClick={() => {
+                                    setCollapsedEmails(prev => {
+                                      const next = new Set(prev)
+                                      if (next.has(i)) next.delete(i); else next.add(i)
+                                      return next
+                                    })
+                                  }}
                                 >
-                                  <BookOpen size={12} /> Canned
-                                </button>
-                                {cannedOpen && (
-                                  <div className="absolute bottom-full mb-1 left-0 z-50 w-72 rounded-xl border border-glass shadow-glass-lg animate-fade-in overflow-hidden" style={{ background: 'var(--c-card-bg)' }}>
-                                    <div className="px-3 py-2 border-b border-glass text-[10px] font-bold t-sub uppercase tracking-wider">Canned Responses</div>
-                                    <div className="max-h-48 overflow-y-auto">
-                                      {cannedResponses.map(cr => (
-                                        <button
-                                          key={cr.id}
-                                          type="button"
-                                          onClick={() => {
-                                            const body = cr.body
-                                              .replace(/{contact_name}/g, liveTicket.submitter || '')
-                                              .replace(/{ticket_id}/g, liveTicket.id || '')
-                                              .replace(/{agent_name}/g, currentUser?.name || '')
-                                            setComment(prev => prev ? prev + '\n\n' + body : body)
-                                            setCannedOpen(false)
-                                          }}
-                                          className="w-full text-left px-3 py-2.5 hover:bg-indigo-500/5 transition-colors border-b border-glass last:border-0"
-                                        >
-                                          <div className="text-xs font-semibold t-main">{cr.title}</div>
-                                          <div className="text-[10px] t-muted mt-0.5 line-clamp-2 whitespace-pre-line">{cr.body}</div>
-                                        </button>
-                                      ))}
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    {isEmailOut
+                                      ? <Send size={12} className="text-sky-500 flex-shrink-0" />
+                                      : <MailOpen size={12} className="text-teal-500 flex-shrink-0" />
+                                    }
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-2 flex-wrap">
+                                        <span className={`text-[10px] font-bold uppercase tracking-wider ${isEmailOut ? 'text-sky-500' : 'text-teal-500'}`}>
+                                          {isEmailOut ? 'Email Sent' : 'Email Received'}
+                                        </span>
+                                        {isEmailIn && ev.from && (
+                                          <span className="text-[11px] font-semibold t-main truncate max-w-[180px]">{ev.from}</span>
+                                        )}
+                                        {isEmailOut && ev.to && (
+                                          <span className="text-[11px] t-muted truncate max-w-[180px]">→ {ev.to}</span>
+                                        )}
+                                      </div>
+                                      {ev.subject && (
+                                        <p className="text-xs font-medium t-main mt-0.5 truncate">{ev.subject}</p>
+                                      )}
+                                      {!isExpanded && (
+                                        <p className="text-[11px] t-muted mt-0.5 line-clamp-1">
+                                          {(ev.text || '').replace(/<[^>]+>/g, '').slice(0, 100)}
+                                        </p>
+                                      )}
                                     </div>
                                   </div>
+                                  <div className="flex items-center gap-2 flex-shrink-0">
+                                    <span className="text-[10px] t-sub">{timeAgo(ev.ts)}</span>
+                                    <span className="text-[10px] t-muted">{isExpanded ? '▲' : '▼'}</span>
+                                  </div>
+                                </div>
+
+                                {/* Expanded body */}
+                                {isExpanded && (
+                                  <>
+                                    {/* Meta row */}
+                                    <div className="px-3 py-1.5 space-y-0.5" style={{ borderTop: '1px solid rgba(0,0,0,0.08)', borderBottom: '1px solid rgba(0,0,0,0.08)' }}>
+                                      {ev.from && <div className="text-[11px] t-muted"><span className="font-semibold t-sub">From:</span> {ev.from}</div>}
+                                      {ev.to   && <div className="text-[11px] t-muted"><span className="font-semibold t-sub">To:</span> {ev.to}</div>}
+                                      {ev.cc   && <div className="text-[11px] t-muted"><span className="font-semibold t-sub">CC:</span> {ev.cc}</div>}
+                                    </div>
+
+                                    {/* Body — full HTML (including any quoted trail the sender's
+                                        mail client attached), sanitized like the email preview. */}
+                                    <EmailBody html={ev.text} className="px-3 py-3 email-body text-xs t-main leading-relaxed" />
+
+                                    {/* Reply actions (only on received emails, staff only) */}
+                                    {isEmailIn && !isEndUser && (
+                                      <div className="flex items-center gap-2 px-3 py-2" style={{ borderTop: '1px solid rgba(0,0,0,0.08)' }}>
+                                        <button
+                                          onClick={() => openReply(ev, false)}
+                                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/10 text-sky-500 border border-sky-500/25 hover:bg-sky-500/20 transition-all"
+                                        >
+                                          <Mail size={12} /> Reply
+                                        </button>
+                                        <button
+                                          onClick={() => openReply(ev, true)}
+                                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-glass t-muted hover:t-main hover:bg-white/5 transition-all"
+                                        >
+                                          <Mail size={12} /> Reply All
+                                        </button>
+                                        <button
+                                          onClick={() => {
+                                            setComposeMode('email')
+                                            setComposeTo(liveTicket.email || '')
+                                            setComposeCc('')
+                                            setComposeSubject(`Fwd: ${ev.subject || liveTicket.subject || ''}`)
+                                            setComposeBody(`\n\n---------- Forwarded Message ----------\nFrom: ${ev.from || ''}\n\n${(ev.text || '').replace(/<[^>]+>/g, '')}`)
+                                          }}
+                                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-glass t-muted hover:t-main hover:bg-white/5 transition-all"
+                                        >
+                                          <Send size={12} /> Forward
+                                        </button>
+                                      </div>
+                                    )}
+                                  </>
                                 )}
                               </div>
-                            )}
-                            {!isEndUser && (
-                              <label className="flex items-center gap-2 cursor-pointer select-none">
-                                <div
-                                  onClick={() => setSendToCustomer(v => !v)}
-                                  className={`w-8 h-4 rounded-full transition-colors flex-shrink-0 relative cursor-pointer ${sendToCustomer ? 'bg-sky-500' : 'bg-black/15 dark:bg-white/15'}`}
-                                >
-                                  <div className={`absolute top-0.5 w-3 h-3 rounded-full bg-white shadow transition-transform ${sendToCustomer ? 'translate-x-4' : 'translate-x-0.5'}`} />
-                                </div>
-                                <span className="text-xs t-sub flex items-center gap-1">
-                                  <Mail size={11} className={sendToCustomer ? 'text-sky-500' : ''} />
-                                  {sendToCustomer ? <span className="text-sky-500 font-medium">Send to customer</span> : 'Internal only'}
-                                </span>
-                              </label>
-                            )}
-                          </div>
-                          <Button variant={sendToCustomer ? 'primary' : 'ghost'} size="sm" onClick={handleComment} disabled={uploading} className="flex-shrink-0">
-                            {uploading ? <SpinIcon size={13} className="animate-spin" /> : sendToCustomer ? <Send size={13} /> : <MessageSquare size={13} />}
-                            {uploading ? 'Uploading…' : sendToCustomer ? 'Send Email' : 'Post'}
-                          </Button>
-                        </div>
-                      </>
-                    )}
-                  </div>
+                            )
+                          }
 
+                          /* ── Regular timeline event ── */
+                          return (
+                            <div key={i} className="flex gap-3">
+                              <div className="flex flex-col items-center">
+                                <div className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${style.dot}`} />
+                                {i < (liveTicket.timeline||[]).length - 1 && (
+                                  <div className="w-px flex-1 bg-black/5 dark:bg-white/6 mt-1 min-h-[12px]" />
+                                )}
+                              </div>
+                              <div className={`pb-3 flex-1 min-w-0 ${isComment ? 'bg-indigo-500/5 border border-indigo-500/20 rounded-xl p-3 -mt-0.5' : ''}`}>
+                                <div className="flex items-center gap-2 mb-0.5">
+                                  {ev.author && <span className="text-[10px] font-bold t-sub">{ev.author}</span>}
+                                  {style.label && <span className="text-[10px] t-sub opacity-60">· {style.label}</span>}
+                                  <span className="text-[10px] t-sub opacity-60 ml-auto">{timeAgo(ev.ts)}</span>
+                                </div>
+                                <div className="text-xs t-main leading-relaxed" dangerouslySetInnerHTML={{ __html: ev.text }} />
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+
+                      {/* ── Compose area ── */}
+                      <div className="pt-3 border-t border-glass space-y-2">
+
+                        {/* Mode toggle buttons */}
+                        {!isEndUser && (
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={openNewEmail}
+                              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
+                                composeMode === 'email'
+                                  ? 'bg-sky-500/15 text-sky-500 border-sky-500/40'
+                                  : 'border-glass t-muted hover:text-sky-500 hover:border-sky-500/30 hover:bg-sky-500/5'
+                              }`}
+                            >
+                              <Mail size={12} /> New Email
+                            </button>
+                            <button
+                              onClick={() => { setComposeMode('comment'); setComposeTo(''); setComposeCc(''); setComposeSubject(''); setComposeBody('') }}
+                              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
+                                composeMode === 'comment'
+                                  ? 'bg-indigo-500/15 text-indigo-400 border-indigo-500/40'
+                                  : 'border-glass t-muted hover:t-main hover:bg-white/5'
+                              }`}
+                            >
+                              <MessageSquare size={12} /> Add Comment
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Hidden file input for attach button */}
+                        <input
+                          ref={attachFileRef}
+                          type="file"
+                          multiple
+                          accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.log,.zip"
+                          className="hidden"
+                          onChange={e => { addComposeFiles(e.target.files); e.target.value = '' }}
+                        />
+
+                        {/* Email compose form */}
+                        {composeMode === 'email' ? (
+                          <div className="space-y-2">
+                            <div className="text-[10px] font-bold t-sub uppercase tracking-wider flex items-center gap-2">
+                              <Mail size={11} className="text-sky-500" />
+                              <span className="text-sky-500">Email Customer</span>
+                              <button
+                                onClick={() => { setComposeMode('comment'); setComposeFiles([]) }}
+                                className="ml-auto text-[10px] t-muted hover:t-main"
+                              >✕ Cancel</button>
+                            </div>
+
+                            {/* To — always the ticket's own requester; replies must thread into
+                                the existing conversation, so this isn't freely editable. */}
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-semibold t-sub w-6">To</span>
+                              <input
+                                className="glass-input flex-1 text-xs py-1.5 opacity-70 cursor-not-allowed"
+                                value={composeTo || 'No email on this ticket'}
+                                readOnly
+                              />
+                            </div>
+
+                            {/* CC — additional recipients on top of any account owners already cc'd */}
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-semibold t-sub w-6">CC</span>
+                              <input
+                                className="glass-input flex-1 text-xs py-1.5"
+                                value={composeCc}
+                                onChange={e => setComposeCc(e.target.value)}
+                                placeholder="cc@example.com (optional)"
+                              />
+                            </div>
+
+                            {/* BCC — blind-copied, never visible to To/CC recipients */}
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-semibold t-sub w-6">BCC</span>
+                              <input
+                                className="glass-input flex-1 text-xs py-1.5"
+                                value={composeBcc}
+                                onChange={e => setComposeBcc(e.target.value)}
+                                placeholder="bcc@example.com (optional)"
+                              />
+                            </div>
+
+                            {/* Subject is fixed by the backend ("[TICKET-ID] Update on your ticket")
+                                so this replies into the same thread — shown for reference only. */}
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-semibold t-sub w-6">Re</span>
+                              <input
+                                className="glass-input flex-1 text-xs py-1.5 opacity-70 cursor-not-allowed"
+                                value={`[${ticket.id}] ${composeSubject}`}
+                                readOnly
+                              />
+                            </div>
+
+                            {/* Body — rich formatting toolbar, paste-aware (screenshots become
+                                attachments, pasted email HTML keeps its formatting/trail) */}
+                            <RichDescription
+                              value={composeBody}
+                              onChange={setComposeBody}
+                              toolbar
+                              onImagePaste={file => addComposeFiles([file])}
+                              placeholder="Write your email message… (paste screenshots directly)"
+                            />
+
+                            {/* Attached files preview */}
+                            {composeFiles.length > 0 && (
+                              <ComposeFileList files={composeFiles} onRemove={removeComposeFile} />
+                            )}
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => attachFileRef.current?.click()}
+                                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs border border-glass t-muted hover:t-main hover:bg-white/5 transition-all"
+                                title="Attach file"
+                              >
+                                <Paperclip size={12} /> Attach
+                              </button>
+                              {/* Canned Response picker — inserts into the email body */}
+                              {cannedResponses.length > 0 && (
+                                <div className="relative" ref={emailCannedRef}>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEmailCannedOpen(v => !v)}
+                                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs border border-glass t-muted hover:t-main hover:bg-indigo-500/5 hover:border-indigo-500/30 transition-all"
+                                    title="Insert canned response"
+                                  >
+                                    <BookOpen size={12} /> Canned
+                                  </button>
+                                  {emailCannedOpen && (
+                                    <div className="absolute bottom-full mb-1 left-0 z-50 w-72 rounded-xl border border-glass shadow-glass-lg animate-fade-in overflow-hidden" style={{ background: 'var(--c-card-bg)' }}>
+                                      <div className="px-3 py-2 border-b border-glass text-[10px] font-bold t-sub uppercase tracking-wider">Canned Responses</div>
+                                      <div className="max-h-48 overflow-y-auto">
+                                        {cannedResponses.map(cr => (
+                                          <button
+                                            key={cr.id}
+                                            type="button"
+                                            onClick={() => {
+                                              const body = cr.body
+                                                .replace(/{contact_name}/g, liveTicket.submitter || '')
+                                                .replace(/{ticket_id}/g, liveTicket.id || '')
+                                                .replace(/{agent_name}/g, currentUser?.name || '')
+                                              setComposeBody(prev => prev ? `${prev}<br/><br/>${body}` : body)
+                                              setEmailCannedOpen(false)
+                                            }}
+                                            className="w-full text-left px-3 py-2.5 hover:bg-indigo-500/5 transition-colors border-b border-glass last:border-0"
+                                          >
+                                            <div className="text-xs font-semibold t-main">{cr.title}</div>
+                                            <div className="text-[10px] t-muted mt-0.5 line-clamp-2 whitespace-pre-line">{cr.body}</div>
+                                          </button>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                              <div className="flex-1" />
+                              <button
+                                onClick={() => { setComposeMode('comment'); setComposeFiles([]) }}
+                                className="px-3 py-1.5 rounded-lg text-xs t-muted hover:t-main transition-colors"
+                              >Cancel</button>
+                              <Button
+                                variant="primary"
+                                size="sm"
+                                onClick={handleSendEmail}
+                                disabled={!composeTo.trim() || !composeBody.trim() || uploading}
+                                title={!composeTo.trim() ? 'This ticket has no requester email on file' : undefined}
+                              >
+                                {uploading ? <SpinIcon size={13} className="animate-spin" /> : <Send size={13} />}
+                                {uploading ? 'Uploading…' : 'Send Email'}
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          /* Internal comment form */
+                          <>
+                            <div className={labelCls}>{t('addComment')}</div>
+                            <textarea
+                              value={comment}
+                              onChange={e => setComment(e.target.value)}
+                              onPaste={handleComposePaste}
+                              className="glass-input w-full text-sm resize-none"
+                              rows={3}
+                              placeholder="Write a comment… (paste screenshots directly with Ctrl+V)"
+                            />
+
+                            {/* Attached files preview */}
+                            {composeFiles.length > 0 && (
+                              <ComposeFileList files={composeFiles} onRemove={removeComposeFile} />
+                            )}
+
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => attachFileRef.current?.click()}
+                                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs border border-glass t-muted hover:t-main hover:bg-white/5 transition-all"
+                                  title="Attach file"
+                                >
+                                  <Paperclip size={12} /> Attach
+                                </button>
+                                {/* Canned Response picker */}
+                                {!isEndUser && cannedResponses.length > 0 && (
+                                  <div className="relative" ref={cannedRef}>
+                                    <button
+                                      type="button"
+                                      onClick={() => setCannedOpen(v => !v)}
+                                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs border border-glass t-muted hover:t-main hover:bg-indigo-500/5 hover:border-indigo-500/30 transition-all"
+                                      title="Insert canned response"
+                                    >
+                                      <BookOpen size={12} /> Canned
+                                    </button>
+                                    {cannedOpen && (
+                                      <div className="absolute bottom-full mb-1 left-0 z-50 w-72 rounded-xl border border-glass shadow-glass-lg animate-fade-in overflow-hidden" style={{ background: 'var(--c-card-bg)' }}>
+                                        <div className="px-3 py-2 border-b border-glass text-[10px] font-bold t-sub uppercase tracking-wider">Canned Responses</div>
+                                        <div className="max-h-48 overflow-y-auto">
+                                          {cannedResponses.map(cr => (
+                                            <button
+                                              key={cr.id}
+                                              type="button"
+                                              onClick={() => {
+                                                const body = cr.body
+                                                  .replace(/{contact_name}/g, liveTicket.submitter || '')
+                                                  .replace(/{ticket_id}/g, liveTicket.id || '')
+                                                  .replace(/{agent_name}/g, currentUser?.name || '')
+                                                setComment(prev => prev ? prev + '\n\n' + body : body)
+                                                setCannedOpen(false)
+                                              }}
+                                              className="w-full text-left px-3 py-2.5 hover:bg-indigo-500/5 transition-colors border-b border-glass last:border-0"
+                                            >
+                                              <div className="text-xs font-semibold t-main">{cr.title}</div>
+                                              <div className="text-[10px] t-muted mt-0.5 line-clamp-2 whitespace-pre-line">{cr.body}</div>
+                                            </button>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                                {!isEndUser && (
+                                  <label className="flex items-center gap-2 cursor-pointer select-none">
+                                    <div
+                                      onClick={() => setSendToCustomer(v => !v)}
+                                      className={`w-8 h-4 rounded-full transition-colors flex-shrink-0 relative cursor-pointer ${sendToCustomer ? 'bg-sky-500' : 'bg-black/15 dark:bg-white/15'}`}
+                                    >
+                                      <div className={`absolute top-0.5 w-3 h-3 rounded-full bg-white shadow transition-transform ${sendToCustomer ? 'translate-x-4' : 'translate-x-0.5'}`} />
+                                    </div>
+                                    <span className="text-xs t-sub flex items-center gap-1">
+                                      <Mail size={11} className={sendToCustomer ? 'text-sky-500' : ''} />
+                                      {sendToCustomer ? <span className="text-sky-500 font-medium">Send to customer</span> : 'Internal only'}
+                                    </span>
+                                  </label>
+                                )}
+                              </div>
+                              <Button variant={sendToCustomer ? 'primary' : 'ghost'} size="sm" onClick={handleComment} disabled={uploading} className="flex-shrink-0">
+                                {uploading ? <SpinIcon size={13} className="animate-spin" /> : sendToCustomer ? <Send size={13} /> : <MessageSquare size={13} />}
+                                {uploading ? 'Uploading…' : sendToCustomer ? 'Send Email' : 'Post'}
+                              </Button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+
+                </div>
+                {/* Knowledge articles beside the reply box, where they are used (staff only) */}
+                {!isEndUser && <SuggestedArticles ticket={liveTicket} variant="card" />}
                 </div>
               )}
 
@@ -2162,6 +2166,7 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
 
           {/* Right: Requester + Meta + Actions */}
           <RequesterPanel
+            showArticles={activeTab !== 'conversations'}
             ticket={liveTicket}
             isEditing={isEditing && !isEndUser}
             edits={edits}
