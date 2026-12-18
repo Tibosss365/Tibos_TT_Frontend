@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { BookOpen, ChevronDown, ChevronRight, ExternalLink, Info, ListChecks, Send } from 'lucide-react'
 import { api } from '../../api/client'
 import { useTicketStore } from '../../stores/ticketStore'
+import { useUserStore } from '../../stores/userStore'
 import { useUiStore } from '../../stores/uiStore'
 
 /** Knowledge articles that fit this ticket, for the technician working on it. */
@@ -10,7 +11,10 @@ export default function SuggestedArticles({ ticket, variant = 'panel' }) {
   const card = variant === 'card'
   const { addTasks, fetchTicket } = useTicketStore()
   const { addToast } = useUiStore()
+  const isAdmin = useUserStore(s => s.currentUser?.role === 'admin')
   const [articles, setArticles] = useState([])
+  const [status, setStatus] = useState('loading')   // loading | ok | error
+  const [problem, setProblem] = useState('')
   const [open, setOpen] = useState(true)
   const [confirming, setConfirming] = useState(null)   // article waiting for "yes, send"
   const [busy, setBusy] = useState(null)
@@ -19,14 +23,12 @@ export default function SuggestedArticles({ ticket, variant = 'panel' }) {
     let current = true
     setArticles([])
     setConfirming(null)
-    // Nothing to show is the normal state until articles are written, so failures stay quiet.
+    setStatus('loading')
     api.get(`/kb/tickets/${ticket._uuid}/suggestions`)
-      .then(list => { if (current) setArticles(Array.isArray(list) ? list : []) })
-      .catch(() => {})
+      .then(list => { if (current) { setArticles(Array.isArray(list) ? list : []); setStatus('ok') } })
+      .catch(e => { if (current) { setProblem(e?.message || 'unknown error'); setStatus('error') } })
     return () => { current = false }
   }, [ticket._uuid, ticket.subject])
-
-  if (!articles.length) return null
 
   const send = async (article) => {
     setBusy(article.id)
@@ -60,7 +62,18 @@ export default function SuggestedArticles({ ticket, variant = 'panel' }) {
   const action = 'btn-ghost flex items-center gap-1.5 px-2 py-1 text-[11px] disabled:opacity-40'
   const outline = 'flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-glass text-[11px] t-main hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-40'
 
-  const list = (
+  // The card is always there for staff, so "nothing found" never looks like "feature missing".
+  const notice = status === 'loading' ? 'Looking for articles…'
+    : status === 'error' ? `Could not load suggestions (${problem}).`
+    : 'No articles match this ticket yet.'
+  const list = !articles.length ? (
+    <div className={`text-[11px] t-muted leading-snug ${card ? '' : 'mt-3'}`}>
+      <p>{notice}</p>
+      {status === 'ok' && isAdmin && (
+        <p className="mt-1.5">Add the Microsoft help links from the <a href="/knowledge" target="_blank" rel="noreferrer" className="underline text-indigo-600 dark:text-indigo-400">Knowledge page</a> (Add Microsoft articles).</p>
+      )}
+    </div>
+  ) : (
     <ul className={`flex flex-col ${card ? 'gap-0' : 'mt-3 gap-3'}`}>
       {articles.map(a => (
         <li key={a.id} className={card ? 'py-3 border-b border-glass last:border-0 last:pb-0 first:pt-0' : 'border-b border-glass pb-3 last:border-0 last:pb-0'}>
@@ -116,7 +129,7 @@ export default function SuggestedArticles({ ticket, variant = 'panel' }) {
     <div className="p-4 border-b border-glass">
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
         className="w-full flex items-center gap-1.5 text-[10px] font-bold t-sub uppercase tracking-wider">
-        <BookOpen size={12} /> Suggested articles ({articles.length})
+        <BookOpen size={12} /> Suggested articles{status === 'ok' ? ` (${articles.length})` : ''}
         {open ? <ChevronDown size={12} className="ml-auto" /> : <ChevronRight size={12} className="ml-auto" />}
       </button>
       {open && list}
