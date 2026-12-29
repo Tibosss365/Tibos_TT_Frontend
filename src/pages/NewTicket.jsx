@@ -15,10 +15,11 @@ import DuplicateWarning from '../components/tickets/DuplicateWarning'
 import { RichDescription } from '../components/tickets/RichDescription'
 import ticketIssueTemplates from '../data/ticketIssueTemplates.json'
 import workbookTicketIssues from '../data/workbookTicketIssues.json'
+import ticketCategories from '../data/ticketCategories.json'
 import { api } from '../api/client'
 import { getHistorySubjectSuggestions, normalizeTicketSubject } from '../utils/historyTicketTemplates'
 
-const EMPTY = { company: '', contactName: '', email: '', phone: '', subject: '', category: '', priority: 'medium', description: '', asset: '', group_id: '', type: 'request', assignee: '', owners: [] }
+const EMPTY = { company: '', contactName: '', email: '', phone: '', subject: '', category: '', subcategory: '', priority: 'medium', description: '', asset: '', group_id: '', type: 'request', assignee: '', owners: [] }
 // priority is overridden by ticketSettings.defaultPriority on mount (see useState below)
 
 const TICKET_TYPE_CONFIG = {
@@ -186,7 +187,7 @@ export default function NewTicket() {
   const { addTicket, tickets: allTickets } = useTicketStore()
   const { currentUser } = useUserStore()
   const { addToast } = useUiStore()
-  const { slaSettings, categories, groups, agents, ticketSettings, ticketTemplates, customFields, domainCompanies, fetchDomainCompanies } = useAdminStore()
+  const { slaSettings, agents, ticketSettings, ticketTemplates, customFields, domainCompanies, fetchDomainCompanies } = useAdminStore()
   const navigate = useNavigate()
 
   const isEndUser = currentUser?.role === 'user'
@@ -279,6 +280,12 @@ export default function NewTicket() {
       .catch(error => console.warn('Company list preload failed; live lookup remains available:', error))
     return () => { active = false }
   }, [isEndUser, fetchDomainCompanies])
+
+  const selectedCategoryObj = useMemo(
+    () => ticketCategories.find(c => c.id === form.category) || null,
+    [form.category]
+  )
+  const availableSubcategories = selectedCategoryObj ? selectedCategoryObj.subcategories : []
 
   const allIssueTemplates = (() => {
     const uniqueIssues = new Map()
@@ -412,6 +419,7 @@ export default function NewTicket() {
       description: issue.description,
       type: issue.recommendedType || f.type,
       category: issue.recommendedCategory || f.category,
+      subcategory: issue.recommendedCategory && issue.recommendedCategory !== f.category ? '' : f.subcategory,
     }))
   }
 
@@ -518,7 +526,11 @@ export default function NewTicket() {
     setSubmitting(true)
     setSubmitError('')
     try {
-      await addTicket({ ...form, attachments, tags, customFieldData: customFieldValues })
+      const mergedCustomFieldData = {
+        ...customFieldValues,
+        ...(form.subcategory ? { subcategory: form.subcategory } : {}),
+      }
+      await addTicket({ ...form, attachments, tags, customFieldData: mergedCustomFieldData })
       addToast('Ticket Submitted', 'success')
       navigate(isEndUser ? '/tickets/my-portal' : '/tickets/mine')
     } catch (err) {
@@ -573,6 +585,7 @@ export default function NewTicket() {
                         priority:    tpl.priority || f.priority,
                         type:        tpl.type || f.type,
                         category:    tpl.category || f.category,
+                        subcategory: tpl.category && tpl.category !== f.category ? '' : f.subcategory,
                         group_id:    tpl.group_id || f.group_id,
                       }))
                       if (tpl.custom_field_data && typeof tpl.custom_field_data === 'object') setCustomFieldValues(tpl.custom_field_data)
@@ -606,7 +619,7 @@ export default function NewTicket() {
                 setShowIssueSuggestions(false)
                 setDuplicates([])
                 setDupDismissed(false)
-                setForm(f => ({ ...f, subject: '', description: '', category: '' }))
+                setForm(f => ({ ...f, subject: '', description: '', category: '', subcategory: '' }))
               }}
             >
               <option value="">— Select Category —</option>
@@ -873,20 +886,33 @@ export default function NewTicket() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className={labelCls}>Group / Team</label>
-                  <select className="glass-input w-full text-sm" value={form.group_id} onChange={e => { set('group_id', e.target.value); set('category', '') }}>
-                    <option value="">— Select Group —</option>
-                    {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+                  <label className={labelCls}>Category</label>
+                  <select
+                    className="glass-input w-full text-sm"
+                    value={form.category}
+                    onChange={e => {
+                      set('category', e.target.value)
+                      set('subcategory', '')
+                    }}
+                  >
+                    <option value="">— Select Category —</option>
+                    {ticketCategories.map(c => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
                   </select>
                 </div>
                 <div>
-                  <label className={labelCls}>Category</label>
-                  <select className="glass-input w-full text-sm" value={form.category} onChange={e => set('category', e.target.value)}>
-                    <option value="">— Select Category —</option>
-                    {(form.group_id
-                      ? [...categories].filter(c => c.groupId === form.group_id)
-                      : [...categories]
-                    ).sort((a, b) => a.sortOrder - b.sortOrder).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  <label className={labelCls}>Subcategory</label>
+                  <select
+                    className="glass-input w-full text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                    value={form.subcategory}
+                    onChange={e => set('subcategory', e.target.value)}
+                    disabled={!form.category}
+                  >
+                    <option value="">{form.category ? '— Select Subcategory —' : '— Select Category First —'}</option>
+                    {availableSubcategories.map(sub => (
+                      <option key={sub} value={sub}>{sub}</option>
+                    ))}
                   </select>
                 </div>
               </div>
