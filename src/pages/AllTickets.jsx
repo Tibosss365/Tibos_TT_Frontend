@@ -16,6 +16,7 @@ import SourceBadge from '../components/tickets/SourceBadge'
 import { STATUSES, PRIORITIES, TICKET_TYPES, TICKET_TYPE_META, timeAgo, getSlaInfo, fmtDateTime, getTicketSubcategory, getSubcategoriesForCategory, getMergedCategories } from '../utils/ticketUtils'
 import { useT } from '../utils/i18n'
 import { BASE } from '../api/client'
+import TicketViews from '../components/tickets/TicketViews'
 
 // ── Column definitions ────────────────────────────────────────────────────────
 // Table order follows this list; the picker groups the same columns by `section`.
@@ -395,7 +396,7 @@ export default function AllTickets() {
 
 
   const hasSearch    = !!filters.search
-  const hasAnyFilter = !!(filters.resolveTime || filters.openAge || filters.resolvedFrom || filters.resolvedTo || filters.status || filters.priority || filters.category || filters.subcategory || filters.type || filters.assignee || filters.dateFrom || filters.dateTo || filters.dashboardCard || filters.dashboardSla || hasSearch)
+  const hasAnyFilter = !!(filters.view || filters.resolveTime || filters.openAge || filters.resolvedFrom || filters.resolvedTo || filters.status || filters.priority || filters.category || filters.subcategory || filters.type || filters.assignee || filters.dateFrom || filters.dateTo || filters.dashboardCard || filters.dashboardSla || hasSearch)
   const dashboardCardLabel = {
     open: 'Open Tickets',
     unassigned: 'Unassigned Tickets',
@@ -610,6 +611,10 @@ export default function AllTickets() {
           <Button variant="ghost" size="sm" onClick={handleExportResolvedExcel} disabled={exportingResolved}><Download size={14} /> <span>{exportingResolved ? 'Exporting...' : 'Resolved Excel'}</span></Button>
         </div>
       </div>
+
+      <div className="flex flex-col xl:flex-row gap-4 items-start">
+      <TicketViews />
+      <div className="space-y-4 min-w-0 flex-1 w-full">
 
       {/* ── Filter card ───────────────────────────────────────────────────── */}
       <Card>
@@ -838,6 +843,9 @@ export default function AllTickets() {
           </div>
         )}
       </Card>
+
+      </div>
+      </div>
 
       <Modal isOpen={showResolveDialog} onClose={() => !resolving && setShowResolveDialog(false)} title={`Resolve ${selectedIds.length} ticket${selectedIds.length === 1 ? '' : 's'}`} size="md">
         <div className="p-4 sm:p-5 space-y-4">

@@ -23,6 +23,7 @@ import { EmailBody } from './EmailBody'
 import SourceBadge from './SourceBadge'
 import OwnersInput from './OwnersInput'
 import SuggestedArticles from './SuggestedArticles'
+import TicketAi from './TicketAi'
 
 const TIMELINE_STYLES = {
   created:   { dot: 'bg-blue-500',    label: 'Opened' },
@@ -1222,7 +1223,8 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
           </div>
         )}
 
-        <div className="flex items-center gap-2 px-3 sm:px-5 py-2.5 sm:py-3 border-b border-glass flex-shrink-0 flex-wrap gap-y-1.5">
+        <h2 className="px-3 sm:px-5 pt-3 text-lg font-bold t-main break-words flex-shrink-0 bg-glass">{liveTicket.subject}</h2>
+        <div className="flex items-center gap-2 px-3 sm:px-5 py-2.5 sm:py-3 border-b border-glass flex-shrink-0 flex-wrap gap-y-1.5 bg-glass">
           <span className="text-sm font-bold t-main font-mono">{ticket.id}</span>
           <div className="h-4 w-px bg-black/10 dark:bg-white/10" />
           {isEditing && !isEndUser ? (
@@ -1766,7 +1768,15 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
 
                 </div>
                 {/* Knowledge articles beside the reply box, where they are used (staff only) */}
-                {!isEndUser && <SuggestedArticles ticket={liveTicket} variant="card" />}
+                {!isEndUser && (
+                  <div className="flex flex-col gap-4 w-full xl:w-72 flex-shrink-0">
+                    <TicketAi key={liveTicket._uuid} ticket={liveTicket} onUseReply={text => {
+                      setComposeMode('comment')
+                      setComment(prev => prev ? prev + '\n\n' + text : text)
+                    }} />
+                    <SuggestedArticles ticket={liveTicket} variant="card" />
+                  </div>
+                )}
                 </div>
               )}
 

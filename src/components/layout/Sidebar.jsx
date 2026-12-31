@@ -11,20 +11,30 @@ import { useTicketStore } from '../../stores/ticketStore'
 import { useT }           from '../../utils/i18n'
 import { HelpModal }      from './HelpModal'
 
-const NAV_KEYS = [
-  { to: '/dashboard',    icon: LayoutDashboard, key: 'dashboard',  staffOnly: true, color: 'text-indigo-500' },
-  { to: '/companies',    icon: Building2,       key: 'companies',  staffOnly: true, color: 'text-cyan-500' },
-  { to: '/tickets',      icon: List,            key: 'allTickets', staffOnly: true, color: 'text-blue-500' },
-  { to: '/tickets/mine', icon: Ticket,          key: 'myTickets',  staffOnly: true, color: 'text-sky-500' },
-]
-const ACTION_KEYS = [
-  { to: '/tickets/new',      icon: PlusCircle, key: 'submitTicket',                  color: 'text-emerald-500' },
-  { to: '/tickets/my-portal', icon: Ticket,    key: 'myTickets',   userOnly: true,  color: 'text-sky-500' },
-  { to: '/knowledge',        icon: BookOpen,   key: 'knowledge',   staffOnly: true, color: 'text-amber-500' },
-  { to: '/email-log',        icon: Mail,       key: 'email',       staffOnly: true, color: 'text-rose-500' },
-  { to: '/analytics',        icon: BarChart3,  key: 'analytics',   staffOnly: true, color: 'text-violet-500' },
-  { to: '/activity',         icon: Activity,   key: 'activity',    adminOnly: true, color: 'text-orange-500' },
-  { to: '/admin',            icon: Settings,   key: 'admin',       adminOnly: true, color: 'text-teal-500' },
+// Same pages as before, grouped by what they are for.
+const GROUPS = [
+  { items: [
+    { to: '/dashboard',         icon: LayoutDashboard, key: 'dashboard',    staffOnly: true, color: 'text-indigo-400' },
+  ] },
+  { title: 'navWork', items: [
+    { to: '/tickets',           icon: List,            key: 'allTickets',   staffOnly: true, color: 'text-blue-400' },
+    { to: '/tickets/mine',      icon: Ticket,          key: 'myTickets',    staffOnly: true, color: 'text-sky-400', badge: 'unassigned' },
+    { to: '/tickets/new',       icon: PlusCircle,      key: 'submitTicket',                  color: 'text-emerald-400' },
+    { to: '/tickets/my-portal', icon: Ticket,          key: 'myTickets',    userOnly: true,  color: 'text-sky-400' },
+    { to: '/knowledge',         icon: BookOpen,        key: 'knowledge',    staffOnly: true, color: 'text-amber-400' },
+    { to: '/email-log',         icon: Mail,            key: 'email',        staffOnly: true, color: 'text-rose-400' },
+  ] },
+  { title: 'navCustomers', items: [
+    { to: '/companies',         icon: Building2,       key: 'companies',    staffOnly: true, color: 'text-cyan-400' },
+  ] },
+  { title: 'navInsights', items: [
+    { to: '/analytics',         icon: BarChart3,       key: 'analytics',    staffOnly: true, color: 'text-violet-400' },
+    { to: '/activity',          icon: Activity,        key: 'activity',     adminOnly: true, color: 'text-orange-400' },
+  ] },
+  { title: 'navSetup', items: [
+    { to: '/admin',             icon: Settings,        key: 'admin',        adminOnly: true, color: 'text-teal-400' },
+    { to: '/deleted',           icon: Trash2,          key: 'deletedItems', staffOnly: true, color: 'text-rose-400', badge: 'deleted' },
+  ] },
 ]
 
 export function Sidebar() {
@@ -53,18 +63,13 @@ export function Sidebar() {
     <aside
       // On mobile: always w-60 (overlay panel).
       // On desktop (lg+): w-60 when open, w-16 when collapsed.
-      className={`flex flex-col h-full relative transition-all duration-300 ${
+      className={`app-sidebar flex flex-col h-full relative transition-all duration-300 ${
         sidebarOpen ? 'w-60' : 'w-60 lg:w-16'
       }`}
-      style={{
-        background: 'var(--c-sidebar-bg)',
-        borderRight: '1px solid var(--c-border)',
-      }}
     >
       {/* Logo */}
       <div
-        className="flex items-center gap-3 px-4 h-16 flex-shrink-0"
-        style={{ borderBottom: '1px solid var(--c-border)' }}
+        className="app-brand flex items-center gap-3 px-4 h-16 flex-shrink-0"
       >
         {companyProfile?.logo ? (
           <img
@@ -90,83 +95,51 @@ export function Sidebar() {
       </div>
 
       {/* Nav */}
-      <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
-        {sidebarOpen && isStaff && (
-          <div className="px-2 mb-2 text-[10px] font-semibold uppercase tracking-widest t-sub opacity-70">
-            {t('navigation')}
-          </div>
-        )}
-        {NAV_KEYS.filter(n => !n.staffOnly || isStaff).map(({ to, icon: Icon, key, color }) => {
-          const showBadge = key === 'myTickets' && unassignedCount > 0
+      <nav className="flex-1 px-2 py-3 overflow-y-auto">
+        {GROUPS.map((group, i) => {
+          const items = group.items.filter(n =>
+            (!n.adminOnly || isAdmin) && (!n.staffOnly || isStaff) && (!n.userOnly || isEndUser))
+          if (!items.length) return null
           return (
-            <NavLink
-              key={to}
-              to={to}
-              end
-              className={({ isActive }) => isActive ? 'nav-item-active' : 'nav-item'}
-              title={!sidebarOpen ? t(key) : undefined}
-            >
-              <Icon size={16} className={`flex-shrink-0 ${color || ''}`} />
-              {sidebarOpen && <span className="flex-1">{t(key)}</span>}
-              {showBadge && (
-                <span
-                  title={`${unassignedCount} unassigned ticket${unassignedCount === 1 ? '' : 's'}`}
-                  className={`${sidebarOpen ? '' : 'absolute top-0.5 right-0.5'} inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold bg-orange-500 text-white`}
-                >
-                  {unassignedCount}
-                </span>
-              )}
-            </NavLink>
+            <div key={group.title || i} className="space-y-0.5">
+              {group.title && (sidebarOpen
+                ? <div className="px-3 pt-4 pb-1.5 text-[10px] font-bold uppercase tracking-wider t-sub">{t(group.title)}</div>
+                : <div className="my-2 border-t" style={{ borderColor: 'var(--c-border)' }} />)}
+              {items.map(({ to, icon: Icon, key, color, badge }) => {
+                const count = badge === 'unassigned' ? unassignedCount : badge === 'deleted' ? deletedCount : 0
+                const label = key === 'deletedItems' ? 'Deleted Items' : t(key)
+                return (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    end={to === '/tickets'}
+                    className={({ isActive }) => isActive ? 'nav-item-active' : 'nav-item'}
+                    title={!sidebarOpen ? label : undefined}
+                  >
+                    <Icon size={16} className={`flex-shrink-0 ${color}`} />
+                    {sidebarOpen && <span className="flex-1">{label}</span>}
+                    {count > 0 && (
+                      <span
+                        title={badge === 'unassigned' ? `${count} unassigned ticket${count === 1 ? '' : 's'}` : undefined}
+                        className={`${sidebarOpen ? '' : 'absolute top-0.5 right-0.5'} inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold text-white ${badge === 'unassigned' ? 'bg-orange-500' : 'bg-rose-500'}`}
+                      >
+                        {count}
+                      </span>
+                    )}
+                  </NavLink>
+                )
+              })}
+            </div>
           )
         })}
-
-        {sidebarOpen && (
-          <div className="px-2 pt-4 mb-2 text-[10px] font-semibold uppercase tracking-widest t-sub opacity-70">
-            {t('actions')}
-          </div>
-        )}
-        {isStaff && (
-          <NavLink
-            to="/deleted"
-            className={({ isActive }) => isActive ? 'nav-item-active' : 'nav-item'}
-            title={!sidebarOpen ? 'Deleted Items' : undefined}
-          >
-            <Trash2 size={16} className="flex-shrink-0 text-rose-500" />
-            {sidebarOpen && (
-              <span className="flex-1">Deleted Items</span>
-            )}
-            {deletedCount > 0 && (
-              <span className={`${sidebarOpen ? '' : 'absolute top-0.5 right-0.5'} inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold bg-rose-500 text-white`}>
-                {deletedCount}
-              </span>
-            )}
-          </NavLink>
-        )}
-
-        {!sidebarOpen && <div className="my-2" style={{ borderTop: '1px solid var(--c-border)' }} />}
-        {ACTION_KEYS.filter(a =>
-          (!a.adminOnly || isAdmin) &&
-          (!a.staffOnly || isStaff) &&
-          (!a.userOnly  || isEndUser)
-        ).map(({ to, icon: Icon, key, color }) => (
-          <NavLink
-            key={to}
-            to={to}
-            className={({ isActive }) => isActive ? 'nav-item-active' : 'nav-item'}
-            title={!sidebarOpen ? t(key) : undefined}
-          >
-            <Icon size={16} className={`flex-shrink-0 ${color || ''}`} />
-            {sidebarOpen && <span>{t(key)}</span>}
-          </NavLink>
-        ))}
 
         {/* Help — tool support (bug fix / modification / question) */}
         <button
           onClick={() => setHelpOpen(true)}
-          className="nav-item w-full"
+          className="nav-item w-full mt-0.5"
           title={!sidebarOpen ? t('help') : undefined}
         >
-          <LifeBuoy size={16} className="flex-shrink-0 text-fuchsia-500" />
+          <LifeBuoy size={16} className="flex-shrink-0 text-fuchsia-400" />
           {sidebarOpen && <span className="flex-1 text-left">{t('help')}</span>}
         </button>
       </nav>

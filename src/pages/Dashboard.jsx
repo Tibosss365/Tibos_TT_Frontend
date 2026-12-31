@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
+import TodayCard from '../components/dashboard/TodayCard'
 import {
   Ticket, Clock, CheckCircle, AlertTriangle, Activity,
   AlarmClock, ArrowRight, ChevronRight, ChevronDown, Filter, X, PauseCircle, Users, EyeOff,
@@ -748,6 +749,8 @@ export default function Dashboard() {
           </Button>
         </div>
       </div>
+
+      <TodayCard />
 
       {/* ── Filter Panel ───────────────────────────────────────────────────── */}
       <Card>

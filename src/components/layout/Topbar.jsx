@@ -71,18 +71,16 @@ export function Topbar() {
   return (
     <>
       <header
-        className="h-16 flex items-center gap-4 px-6 flex-shrink-0"
+        className="h-16 flex items-center gap-2 sm:gap-4 px-3 sm:px-6 flex-shrink-0"
         style={{
           borderBottom: '1px solid var(--c-border)',
           background: 'var(--c-topbar-bg)',
-          backdropFilter: 'blur(12px)',
-          WebkitBackdropFilter: 'blur(12px)',
         }}
       >
         {/* ── Mobile hamburger ── */}
         <button
           onClick={toggleSidebar}
-          className="lg:hidden p-2 rounded-lg flex-shrink-0 transition-all"
+          className="p-2 rounded-lg flex-shrink-0 transition-all"
           style={{ color: 'var(--c-text-40)' }}
           onMouseEnter={e => { e.currentTarget.style.background = 'var(--c-hover)'; e.currentTarget.style.color = 'var(--c-text)' }}
           onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--c-text-40)' }}
@@ -91,8 +89,10 @@ export function Topbar() {
           <Menu size={20} />
         </button>
 
+        <div className="flex-1" />
+
         {/* Search */}
-        <div className="flex-1 min-w-0 max-w-md relative">
+        <div className="min-w-0 w-full max-w-xs relative">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--c-text-30)' }} />
           <input
             type="text"

@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { api, normalizeTicket } from '../api/client'
+import { filterByView } from '../utils/ticketViews'
+import { useUserStore } from './userStore'
 
 // Clean up legacy bloated tickets payload from localStorage to immediately free storage quota
 try {
@@ -145,7 +147,7 @@ export const useTicketStore = create(
       // from it (e.g. "unassigned available") are incomplete.
       ticketsEverLoaded: false,
       ticketsLoadError: null,
-      filters: { status: '', priority: '', category: '', subcategory: '', type: '', sort: 'newest', search: '', assignee: '', dateFrom: '', dateTo: '', dateField: 'created', dashboardCard: '', dashboardSla: '', resolveTime: '', openAge: '', resolvedFrom: '', resolvedTo: '' },
+      filters: { view: '', status: '', priority: '', category: '', subcategory: '', type: '', sort: 'newest', search: '', assignee: '', dateFrom: '', dateTo: '', dateField: 'created', dashboardCard: '', dashboardSla: '', resolveTime: '', openAge: '', resolvedFrom: '', resolvedTo: '' },
       selectedIds: [],
 
       // ── API Methods ────────────────────────────────────────────────────────
@@ -642,7 +644,7 @@ export const useTicketStore = create(
       },
 
       resetFilters: () => {
-        set({ filters: { status: '', priority: '', category: '', subcategory: '', type: '', sort: 'newest', search: '', assignee: '', dateFrom: '', dateTo: '', dateField: 'created', dashboardCard: '', dashboardSla: '', resolveTime: '', openAge: '', resolvedFrom: '', resolvedTo: '' } })
+        set({ filters: { view: '', status: '', priority: '', category: '', subcategory: '', type: '', sort: 'newest', search: '', assignee: '', dateFrom: '', dateTo: '', dateField: 'created', dashboardCard: '', dashboardSla: '', resolveTime: '', openAge: '', resolvedFrom: '', resolvedTo: '' } })
       },
 
       toggleSelect: (uuid) => {
@@ -658,7 +660,7 @@ export const useTicketStore = create(
 
       getFilteredTickets: () => {
         const { tickets, filters } = get()
-        let result = [...tickets]
+        let result = [...filterByView(tickets, filters.view, useUserStore.getState().currentUser?.id)]
         if (filters.status)   result = result.filter(t => t.status === filters.status)
         if (filters.priority) result = result.filter(t => t.priority === filters.priority)
         if (filters.category) result = result.filter(t => t.category === filters.category)

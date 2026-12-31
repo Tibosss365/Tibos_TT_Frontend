@@ -98,6 +98,10 @@ export const translations = {
     activity:     'Activity Log',
     admin:        'Admin',
     navigation:   'Navigation',
+    navWork:      'Work',
+    navCustomers: 'Customers',
+    navInsights:  'Insights',
+    navSetup:     'Setup',
     actions:      'Actions',
     logout:       'Logout',
 
