@@ -52,6 +52,7 @@ const DEFAULT_ON_HOLD_REASONS = [
   'Scheduled Maintenance Window',
   'Pending Internal Approval',
   'Customer Requested Delay',
+  'Awaiting response from the Microsoft team',
 ]
 
 const DEFAULT_RESOLUTION_CODES = [
@@ -562,7 +563,9 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
   const linkedTickets = useTicketStore(s => s.linkedTickets[ticket._uuid] || [])
   const allTickets    = useTicketStore(s => s.tickets)
   const { agents, getAgentName, getCategoryName, categories, slaSettings,
-          cannedResponses, resolutionCodes, onHoldReasons, fetchResolutionCodes, fetchOnHoldReasons } = useAdminStore()
+          cannedResponses, resolutionCodes, onHoldReasons, fetchResolutionCodes, fetchOnHoldReasons,
+          addResolutionCode, getResolutionCodeTemplate } = useAdminStore()
+  useAdminStore(s => s.resolutionCodeTemplates) // re-render when templates change
   const { currentUser } = useUserStore()
   const { addToast } = useUiStore()
   const { signatures, fetchSignatures } = useEmailStore()
@@ -611,6 +614,13 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
 
   const [resolverId, setResolverId]     = useState(currentUser?.id || '')
   const [resolutionCode, setResolutionCode] = useState('')
+  const [lastAppliedResolutionTpl, setLastAppliedResolutionTpl] = useState('')
+  const [resCodeModalOpen, setResCodeModalOpen] = useState(false)
+  const [newResCodeLabel, setNewResCodeLabel] = useState('')
+  const [newResCodeNotes, setNewResCodeNotes] = useState('')
+  const [applyNewResCodeToTicket, setApplyNewResCodeToTicket] = useState(true)
+  const [savingNewResCode, setSavingNewResCode] = useState(false)
+  const [newResCodeError, setNewResCodeError] = useState('')
   const [editingResolution, setEditingResolution] = useState(false)
 
   useEffect(() => {
@@ -622,9 +632,16 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
   const [pendingOnHoldReason, setPendingOnHoldReason] = useState('')
   const [onHoldNote, setOnHoldNote]             = useState('')
   const [savingOnHold, setSavingOnHold] = useState(false)
-  const availableOnHoldReasons = onHoldReasons.length
-    ? onHoldReasons
-    : DEFAULT_ON_HOLD_REASONS.map((label, index) => ({ id: `default-hold-reason-${index}`, label }))
+  const availableOnHoldReasons = (() => {
+    const base = onHoldReasons.length
+      ? [...onHoldReasons]
+      : DEFAULT_ON_HOLD_REASONS.map((label, index) => ({ id: `default-hold-reason-${index}`, label }))
+    const msReason = 'Awaiting response from the Microsoft team'
+    if (!base.some(r => String(r.label || '').trim().toLowerCase() === msReason.toLowerCase())) {
+      base.push({ id: 'default-hold-reason-ms-team', label: msReason })
+    }
+    return base
+  })()
 
   // Merge modal
   const [mergeModalOpen, setMergeModalOpen]     = useState(false)
@@ -797,6 +814,78 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
       owners:      liveTicket.owners      || [],
     })
     setIsEditing(false)
+  }
+
+  // ── Resolution code selection & inline creation ──────────────────────────
+  const getTemplateForCode = (codeId) => {
+    const rc = availableResolutionCodes.find(item => String(item.id) === String(codeId))
+    if (!rc) return null
+    return getResolutionCodeTemplate(rc.id, rc.label)
+  }
+  const selectedResolutionTemplate = resolutionCode ? getTemplateForCode(resolutionCode) : null
+
+  const handleSelectResolutionCode = (newId) => {
+    setResolutionCode(newId)
+    if (!newId) {
+      if (lastAppliedResolutionTpl && edits.resolution === lastAppliedResolutionTpl) {
+        set('resolution', '')
+      }
+      setLastAppliedResolutionTpl('')
+      return
+    }
+    const tpl = getTemplateForCode(newId)
+    if (tpl?.text) {
+      const currentNotes = (edits.resolution || '').trim()
+      if (!currentNotes || edits.resolution === lastAppliedResolutionTpl) {
+        set('resolution', tpl.text)
+        setLastAppliedResolutionTpl(tpl.text)
+        setEditingResolution(true)
+      }
+    } else if (lastAppliedResolutionTpl && edits.resolution === lastAppliedResolutionTpl) {
+      setLastAppliedResolutionTpl('')
+    }
+  }
+
+  const openCreateResolutionCodeModal = () => {
+    setNewResCodeLabel('')
+    setNewResCodeNotes('')
+    setApplyNewResCodeToTicket(true)
+    setNewResCodeError('')
+    setResCodeModalOpen(true)
+  }
+
+  const handleCreateResolutionCode = async () => {
+    const label = newResCodeLabel.trim()
+    if (!label) {
+      setNewResCodeError('Please enter a Resolution Code name')
+      return
+    }
+    if (availableResolutionCodes.some(rc => rc.label.trim().toLowerCase() === label.toLowerCase())) {
+      setNewResCodeError('A resolution code with this name already exists')
+      return
+    }
+    const text = newResCodeNotes.trim()
+    const template = text ? { text } : null
+
+    setSavingNewResCode(true)
+    setNewResCodeError('')
+    try {
+      const created = await addResolutionCode(label, template)
+      addToast(`Resolution code "${created.label}" created`, 'success')
+      if (applyNewResCodeToTicket) {
+        setResolutionCode(created.id)
+        if (template?.text) {
+          set('resolution', template.text)
+          setLastAppliedResolutionTpl(template.text)
+          setEditingResolution(true)
+        }
+      }
+      setResCodeModalOpen(false)
+    } catch (err) {
+      setNewResCodeError(err?.message || 'Failed to create resolution code')
+    } finally {
+      setSavingNewResCode(false)
+    }
   }
 
   // ── Confirm on-hold with reason ───────────────────────────────────────────
@@ -1827,30 +1916,56 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
                           {availableResolutionCodes.find(rc => rc.id === resolutionCode)?.label || resolutionCode || '—'}
                         </div>
                       ) : (
-                        <select
-                          className={inputCls}
-                          value={resolutionCode}
-                          onChange={e => setResolutionCode(e.target.value)}
-                        >
-                          <option value="">— Select a resolution code —</option>
-                          {availableResolutionCodes.map(rc => (
-                            <option key={rc.id} value={rc.id}>{rc.label}</option>
-                          ))}
-                        </select>
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                          <select
+                            className="glass-input w-full sm:w-80 text-sm py-1.5"
+                            value={resolutionCode}
+                            onChange={e => handleSelectResolutionCode(e.target.value)}
+                          >
+                            <option value="">— Select a resolution code —</option>
+                            {availableResolutionCodes.map(rc => (
+                              <option key={rc.id} value={rc.id}>{rc.label}</option>
+                            ))}
+                          </select>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={openCreateResolutionCodeModal}
+                            className="flex-shrink-0 whitespace-nowrap border border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20"
+                          >
+                            <Plus size={13} /> Create New Resolution Code
+                          </Button>
+                        </div>
                       )}
                     </div>
                   )}
                   <div>
-                    <div className="flex items-center justify-between mb-1">
+                    <div className="flex items-center justify-between mb-1 gap-2 flex-wrap">
                       <div className={labelCls + ' mb-0'}>Resolution Notes {!isResolvedLocked && <span className="text-rose-500">*</span>}</div>
-                      {showResolutionView && !isResolvedLocked && (
-                        <button type="button" onClick={() => setEditingResolution(true)} className="text-[11px] text-indigo-500 hover:text-indigo-400 font-medium flex items-center gap-1">
-                          <Pencil size={11} /> Edit
-                        </button>
-                      )}
-                      {isResolvedLocked && (
-                        <span className="text-[10px] t-sub flex items-center gap-1"><Lock size={10}/> Locked — reopen to edit</span>
-                      )}
+                      <div className="flex items-center gap-2">
+                        {!isResolvedLocked && selectedResolutionTemplate?.text && edits.resolution !== selectedResolutionTemplate.text && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              set('resolution', selectedResolutionTemplate.text)
+                              setLastAppliedResolutionTpl(selectedResolutionTemplate.text)
+                              setEditingResolution(true)
+                            }}
+                            className="text-[11px] text-indigo-500 hover:text-indigo-400 font-medium flex items-center gap-1"
+                          >
+                            <FileText size={11} /> Use standard notes
+                          </button>
+                        )}
+                        {showResolutionView && !isResolvedLocked && (
+                          <button type="button" onClick={() => setEditingResolution(true)} className="text-[11px] text-indigo-500 hover:text-indigo-400 font-medium flex items-center gap-1">
+                            <Pencil size={11} /> Edit
+                          </button>
+                        )}
+                        {isResolvedLocked && (
+                          <span className="text-[10px] t-sub flex items-center gap-1"><Lock size={10}/> Locked — reopen to edit</span>
+                        )}
+                      </div>
                     </div>
                     {showResolutionView ? (
                       <div className="glass-input w-full text-sm leading-relaxed whitespace-pre-wrap t-main" style={{ minHeight: 'auto' }}>
@@ -2183,6 +2298,111 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
     </Modal>
 
     {/* ── Overlay Modals (rendered outside <Modal> to avoid z-index conflicts) ─ */}
+
+    {/* ── Create New Resolution Code — Right-to-Left Slide-Over Sidebar ────── */}
+    {resCodeModalOpen && (
+      <div className="fixed inset-0 z-[60]">
+        <div
+          className="absolute inset-0 bg-black/40 backdrop-blur-[1px] animate-fade-in"
+          onClick={() => { if (!savingNewResCode) setResCodeModalOpen(false) }}
+        />
+        <aside
+          role="dialog"
+          aria-modal="true"
+          aria-label="Create New Resolution Code"
+          className="fixed top-0 right-0 bottom-0 z-[61] w-full max-w-md flex flex-col bg-white dark:bg-slate-900 border-l border-glass shadow-2xl animate-drawer-right"
+        >
+          {/* Sticky drawer header */}
+          <div className="flex items-start justify-between gap-3 px-6 py-4 border-b border-glass flex-shrink-0">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/25 flex items-center justify-center flex-shrink-0">
+                <CheckCircle2 size={16} className="text-indigo-500" />
+              </div>
+              <div>
+                <div className="text-sm font-bold t-main">Create New Resolution Code</div>
+                <div className="text-xs t-muted">Add code &amp; standard resolution notes</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => { if (!savingNewResCode) setResCodeModalOpen(false) }}
+              className="p-1.5 rounded-lg t-muted hover:t-main hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+              aria-label="Close sidebar"
+            >
+              <X size={16} />
+            </button>
+          </div>
+
+          {/* Scrollable drawer body */}
+          <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
+            <div>
+              <label className={labelCls}>Resolution Code <span className="text-rose-500">*</span></label>
+              <input
+                autoFocus
+                className={inputCls}
+                value={newResCodeLabel}
+                onChange={e => { setNewResCodeLabel(e.target.value); if (newResCodeError) setNewResCodeError('') }}
+                placeholder="e.g. Fixed - Outlook Profile Recreated"
+              />
+            </div>
+
+            <div>
+              <label className={labelCls}>Standard Resolution Notes</label>
+              <textarea
+                className={inputCls + ' resize-y leading-relaxed'}
+                rows={7}
+                value={newResCodeNotes}
+                onChange={e => setNewResCodeNotes(e.target.value)}
+                placeholder={'The issue has been resolved and verified working with the user.\n\nKey points taken to resolve:'}
+              />
+              <p className="text-[11px] t-muted mt-1.5">
+                Auto-filled into Resolution Notes whenever this code is selected.
+              </p>
+            </div>
+
+            <label className="flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={applyNewResCodeToTicket}
+                onChange={e => setApplyNewResCodeToTicket(e.target.checked)}
+                className="w-4 h-4 rounded accent-indigo-500"
+              />
+              <span className="text-xs t-main">Select this code &amp; apply standard notes to this ticket now</span>
+            </label>
+
+            {newResCodeError && (
+              <div className="px-3 py-2 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400">
+                {newResCodeError}
+              </div>
+            )}
+          </div>
+
+          {/* Sticky drawer footer */}
+          <div className="flex gap-2 px-6 py-4 border-t border-glass flex-shrink-0 bg-white dark:bg-slate-900">
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={handleCreateResolutionCode}
+              disabled={savingNewResCode || !newResCodeLabel.trim()}
+              className="flex-1"
+            >
+              {savingNewResCode ? <SpinIcon size={13} className="animate-spin" /> : <Plus size={13} />}
+              {savingNewResCode ? 'Creating…' : 'Create Resolution Code'}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={savingNewResCode}
+              onClick={() => setResCodeModalOpen(false)}
+            >
+              Cancel
+            </Button>
+          </div>
+        </aside>
+      </div>
+    )}
 
     {/* ── On-Hold Reason Modal ─────────────────────────────────────────────── */}
     {onHoldModalOpen && (

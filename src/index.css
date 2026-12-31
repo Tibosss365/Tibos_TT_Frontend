@@ -341,6 +341,10 @@ html.dark input[type="date"] {
     from { opacity: 0; transform: translateX(20px); }
     to   { opacity: 1; transform: translateX(0); }
   }
+  @keyframes drawerInRight {
+    from { transform: translateX(100%); }
+    to   { transform: translateX(0); }
+  }
   @keyframes pulseGlow {
     0%, 100% { box-shadow: 0 0 20px rgba(14,165,233,0.3); }
     50%       { box-shadow: 0 0 40px rgba(14,165,233,0.6); }
@@ -353,6 +357,7 @@ html.dark input[type="date"] {
   .animate-fade-in       { animation: fadeIn 0.3s ease-out; }
   .animate-slide-up      { animation: slideUp 0.3s ease-out; }
   .animate-slide-in-right{ animation: slideInRight 0.3s ease-out; }
+  .animate-drawer-right  { animation: drawerInRight 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
   .animate-pulse-glow    { animation: pulseGlow 2s ease-in-out infinite; }
   .animate-marquee       { animation: marquee 20s linear infinite; }
 }

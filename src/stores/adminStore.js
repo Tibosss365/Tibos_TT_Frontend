@@ -24,6 +24,52 @@ const EXCEL_DERIVED_M365_TEMPLATE = {
   type: 'request',
 }
 
+const normalizeResCodeKey = (label) =>
+  String(label || '')
+    .toLowerCase()
+    .replace(/[—–]/g, '-')
+    .replace(/\s*-\s*/g, ' - ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+const buildResTemplate = (summary) => ({
+  summary,
+  text: `${summary}\n\nKey points taken to resolve:`,
+})
+
+export const DEFAULT_RESOLUTION_CODE_TEMPLATES = {
+  'fixed - microsoft issue': buildResTemplate(
+    'The Microsoft service/application issue has been resolved and confirmed working with the user.'
+  ),
+  'fixed - software issue': buildResTemplate(
+    'The software issue has been resolved and the application is functioning normally.'
+  ),
+  'fixed - hardware issue': buildResTemplate(
+    'The hardware issue has been resolved and the device is operating normally.'
+  ),
+  'fixed - configuration change': buildResTemplate(
+    'The required configuration change has been applied and the issue is resolved.'
+  ),
+  'fixed - network / connectivity': buildResTemplate(
+    'The network/connectivity issue has been resolved and access has been restored.'
+  ),
+  'workaround provided': buildResTemplate(
+    'A temporary workaround has been provided so the user can continue working without disruption.'
+  ),
+  'user training / guidance': buildResTemplate(
+    'The user has been guided through the requested feature/process and the query is resolved.'
+  ),
+  'third party / vendor action': buildResTemplate(
+    'The issue has been resolved following action by the third-party provider/vendor.'
+  ),
+  'no issue found': buildResTemplate(
+    'No technical fault or active issue was found after investigation.'
+  ),
+  'duplicate ticket': buildResTemplate(
+    'This ticket is a duplicate of an existing ticket and has been resolved to avoid duplicate tracking.'
+  ),
+}
+
 export const useAdminStore = create(
   persist(
     (set, get) => ({
@@ -805,15 +851,49 @@ export const useAdminStore = create(
 
       // ── Resolution Codes (backend-backed, shared across all agents) ───────
       resolutionCodes: [],
+      // Local persisted standard resolution note templates per resolution code
+      // keyed by code id and normalized label so templates work even when the
+      // backend only stores { id, label }.
+      resolutionCodeTemplates: {},
       fetchResolutionCodes: async () => {
         try {
           const data = await api.get('/admin/resolution-codes')
           set({ resolutionCodes: (data || []).map(r => ({ id: r.id, label: r.label })) })
         } catch (e) { console.error('fetchResolutionCodes error', e) }
       },
-      addResolutionCode: async (label) => {
+      saveResolutionCodeTemplate: (id, label, template) => {
+        const cleanLabel = normalizeResCodeKey(label)
+        set(s => {
+          const next = { ...(s.resolutionCodeTemplates || {}) }
+          if (id) next[String(id)] = template
+          if (cleanLabel) next[`label:${cleanLabel}`] = template
+          return { resolutionCodeTemplates: next }
+        })
+      },
+      getResolutionCodeTemplate: (id, label) => {
+        const map = get().resolutionCodeTemplates || {}
+        if (id && map[String(id)]) return map[String(id)]
+        const cleanLabel = normalizeResCodeKey(label)
+        if (cleanLabel && map[`label:${cleanLabel}`]) return map[`label:${cleanLabel}`]
+        if (cleanLabel && DEFAULT_RESOLUTION_CODE_TEMPLATES[cleanLabel]) return DEFAULT_RESOLUTION_CODE_TEMPLATES[cleanLabel]
+        return null
+      },
+      addResolutionCode: async (label, template = null) => {
         const r = await api.post('/admin/resolution-codes', { label })
-        set(s => ({ resolutionCodes: [...s.resolutionCodes, { id: r.id, label: r.label }] }))
+        const created = { id: r.id, label: r.label }
+        set(s => {
+          const nextTemplates = { ...(s.resolutionCodeTemplates || {}) }
+          if (template?.text) {
+            if (created.id) nextTemplates[String(created.id)] = template
+            const cleanLabel = normalizeResCodeKey(created.label || label)
+            if (cleanLabel) nextTemplates[`label:${cleanLabel}`] = template
+          }
+          return {
+            resolutionCodes: [...s.resolutionCodes, created],
+            resolutionCodeTemplates: nextTemplates,
+          }
+        })
+        return created
       },
       updateResolutionCode: async (id, label) => {
         const r = await api.put(`/admin/resolution-codes/${id}`, { label })
@@ -821,7 +901,16 @@ export const useAdminStore = create(
       },
       deleteResolutionCode: async (id) => {
         await api.delete(`/admin/resolution-codes/${id}`)
-        set(s => ({ resolutionCodes: s.resolutionCodes.filter(r => r.id !== id) }))
+        set(s => {
+          const target = s.resolutionCodes.find(r => r.id === id)
+          const nextTemplates = { ...(s.resolutionCodeTemplates || {}) }
+          delete nextTemplates[String(id)]
+          if (target?.label) delete nextTemplates[`label:${String(target.label).trim().toLowerCase()}`]
+          return {
+            resolutionCodes: s.resolutionCodes.filter(r => r.id !== id),
+            resolutionCodeTemplates: nextTemplates,
+          }
+        })
       },
 
       // ── On-Hold Reasons (backend-backed, shared across all agents) ────────
