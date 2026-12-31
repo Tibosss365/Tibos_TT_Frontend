@@ -127,6 +127,7 @@ export const translations = {
     subject:      'Subject',
     description:  'Description',
     category:     'Category',
+    subcategory:  'Subcategory',
     priority:     'Priority',
     status:       'Status',
     assignee:     'Assigned To',

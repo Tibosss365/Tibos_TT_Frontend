@@ -16,7 +16,7 @@ import { useUserStore } from '../../stores/userStore'
 import { useUiStore } from '../../stores/uiStore'
 import { useEmailStore } from '../../stores/emailStore'
 import { RichDescription } from './RichDescription'
-import { STATUSES, PRIORITIES, TICKET_TYPES, TICKET_TYPE_META, fmtDateTime, fmtDate, timeAgo, getSlaInfo, getSlaRemainingSeconds, fmtSlaSeconds } from '../../utils/ticketUtils'
+import { STATUSES, PRIORITIES, TICKET_TYPES, TICKET_TYPE_META, fmtDateTime, fmtDate, timeAgo, getSlaInfo, getSlaRemainingSeconds, fmtSlaSeconds, getTicketSubcategory, getSubcategoriesForCategory, getMergedCategories } from '../../utils/ticketUtils'
 import { useT } from '../../utils/i18n'
 import { looksLikeHtml, htmlToText } from '../../utils/htmlContent'
 import { EmailBody } from './EmailBody'
@@ -228,7 +228,7 @@ function SlaCountdown({ ticket, slaSettings }) {
 }
 
 // ── Requester Details Sidebar ─────────────────────────────────────────────────
-function RequesterPanel({ showArticles, ticket, isEditing, edits, set, agents, groups, categories, slaSettings, onEdit, onSave, onCancel, onDelete, hideActions, isDeleting }) {
+function RequesterPanel({ showArticles, ticket, isEditing, edits, set, agents, categories, slaSettings, onEdit, onSave, onCancel, onDelete, hideActions, isDeleting }) {
   const t = useT()
   const initials = (ticket.submitter || ticket.contactName || '?')
     .split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2)
@@ -372,43 +372,38 @@ function RequesterPanel({ showArticles, ticket, isEditing, edits, set, agents, g
           <SlaCountdown ticket={ticket} slaSettings={slaSettings} />
         </div>
         <div>
-          <div className={labelCls}>{t('group')}</div>
-          {isEditing ? (
-            <select className={inputCls} value={edits.group||''} onChange={e => {
-              set('group', e.target.value)
-              set('category', '')   // reset category when group changes
-            }}>
-              <option value="">— Unassigned —</option>
-              {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
-            </select>
-          ) : (
-            (() => {
-              const g = groups.find(x => x.id === edits.group)
-              return g ? (
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full"
-                  style={{ background: g.color+'20', color: g.color, border: `1px solid ${g.color}40` }}>
-                  <span className="w-1.5 h-1.5 rounded-full" style={{ background: g.color }} />{g.name}
-                </span>
-              ) : <div className="text-xs t-main py-1 opacity-40">—</div>
-            })()
-          )}
-        </div>
-        <div>
           <div className={labelCls}>{t('category')}</div>
           {isEditing ? (
             (() => {
-              const groupCats = edits.group
-                ? [...categories].filter(c => c.groupId === edits.group).sort((a,b) => a.sortOrder - b.sortOrder)
-                : [...categories].sort((a,b) => a.sortOrder - b.sortOrder)
+              const mergedCats = getMergedCategories(categories)
               return (
-                <select className={inputCls} value={edits.category} onChange={e => set('category', e.target.value)}>
+                <select className={inputCls} value={edits.category} onChange={e => {
+                  set('category', e.target.value)
+                  set('subcategory', '')
+                }}>
                   <option value="">— Select category —</option>
-                  {groupCats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  {mergedCats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               )
             })()
           ) : (
-            <div className="text-xs t-main py-1">{categories.find(c=>c.id===edits.category)?.name || edits.category || '—'}</div>
+            <div className="text-xs t-main py-1">{getMergedCategories(categories).find(c => c.id === edits.category)?.name || edits.category || '—'}</div>
+          )}
+        </div>
+        <div>
+          <div className={labelCls}>{t('subcategory')}</div>
+          {isEditing ? (
+            <select
+              className={inputCls + ' disabled:opacity-60 disabled:cursor-not-allowed'}
+              value={edits.subcategory || ''}
+              onChange={e => set('subcategory', e.target.value)}
+              disabled={!edits.category}
+            >
+              <option value="">{edits.category ? '— Select subcategory —' : '— Select category first —'}</option>
+              {getSubcategoriesForCategory(edits.category).map(sub => <option key={sub} value={sub}>{sub}</option>)}
+            </select>
+          ) : (
+            <div className="text-xs t-main py-1">{edits.subcategory || <span className="opacity-40">—</span>}</div>
           )}
         </div>
         <div>
@@ -566,7 +561,7 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
   } = useTicketStore()
   const linkedTickets = useTicketStore(s => s.linkedTickets[ticket._uuid] || [])
   const allTickets    = useTicketStore(s => s.tickets)
-  const { agents, getAgentName, getCategoryName, categories, groups, slaSettings,
+  const { agents, getAgentName, getCategoryName, categories, slaSettings,
           cannedResponses, resolutionCodes, onHoldReasons, fetchResolutionCodes, fetchOnHoldReasons } = useAdminStore()
   const { currentUser } = useUserStore()
   const { addToast } = useUiStore()
@@ -713,7 +708,7 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
     priority:        ticket.priority        || 'medium',
     type:            ticket.type            || 'request',
     assignee:        ticket.assignee        || '',
-    group:           ticket.group           || '',
+    subcategory:     getTicketSubcategory(ticket),
     description:     ticket.description     || '',
     submitter:       ticket.submitter       || '',
     company:         ticket.company         || '',
@@ -750,7 +745,7 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
       priority:    liveTicket.priority    || 'medium',
       type:        liveTicket.type        || 'request',
       assignee:    liveTicket.assignee    || '',
-      group:       liveTicket.group       || '',
+      subcategory: getTicketSubcategory(liveTicket),
       description: liveTicket.description || '',
       submitter:   liveTicket.submitter   || '',
       company:     liveTicket.company     || '',
@@ -791,7 +786,7 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
       priority:    liveTicket.priority    || 'medium',
       type:        liveTicket.type        || 'request',
       assignee:    liveTicket.assignee    || '',
-      group:       liveTicket.group       || '',
+      subcategory: getTicketSubcategory(liveTicket),
       description: liveTicket.description || '',
       submitter:   liveTicket.submitter   || '',
       company:     liveTicket.company     || '',
@@ -908,10 +903,12 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
       }
     }
 
-    const fields = ['subject','status','priority','type','assignee','group','description','submitter','company','email','category','asset','resolution','resolutionCode','source','dueDate']
+    const fields = ['subject','status','priority','type','assignee','description','submitter','company','email','category','asset','resolution','resolutionCode','source','dueDate']
     const changes = {}
     // Compare against liveTicket so we catch changes the backend already applied
     fields.forEach(k => { if ((merged[k]||'') !== (liveTicket[k]||'')) changes[k] = merged[k] })
+    // Subcategory (persisted in customFieldData.subcategory for backend compatibility)
+    if ((merged.subcategory || '') !== getTicketSubcategory(liveTicket)) changes.subcategory = merged.subcategory || ''
     // Tags (array comparison)
     if (JSON.stringify(merged.tags||[]) !== JSON.stringify(liveTicket.tags||[])) changes.tags = merged.tags || []
     // Custom field data
@@ -2172,7 +2169,6 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
             edits={edits}
             set={set}
             agents={agents}
-            groups={groups}
             categories={categories}
             slaSettings={slaSettings}
             onEdit={isEndUser ? undefined : handleEdit}

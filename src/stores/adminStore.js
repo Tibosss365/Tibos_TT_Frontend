@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { api } from '../api/client'
 import { DEFAULT_AGENTS, DEFAULT_SLA, DEFAULT_EMAIL_CONFIG, DEFAULT_EMAIL_TRIGGERS, DEFAULT_INBOUND_EMAIL, DEFAULT_EMAIL_LOG, DEFAULT_CATEGORIES, DEFAULT_TICKET_SETTINGS, DEFAULT_EMAIL_TEMPLATES, DEFAULT_GROUPS, DEFAULT_ALERT_SETTINGS } from '../data/seedData'
+import ticketCategories from '../data/ticketCategories.json'
 
 const EXCEL_DERIVED_M365_TEMPLATE = {
   id: 'tpl-m365-standard-excel',
@@ -751,7 +752,9 @@ export const useAdminStore = create(
       getCategoryById: (id) => get().categories.find(c => c.id === id),
       getCategoryName: (id) => {
         const c = get().categories.find(cat => cat.id === id)
-        return c ? c.name : id
+        if (c) return c.name
+        const tc = ticketCategories.find(cat => cat.id === id)
+        return tc ? tc.name : id
       },
 
       // ── Canned Responses (backend-backed, shared across all agents) ───────

@@ -145,7 +145,7 @@ export const useTicketStore = create(
       // from it (e.g. "unassigned available") are incomplete.
       ticketsEverLoaded: false,
       ticketsLoadError: null,
-      filters: { status: '', priority: '', category: '', group: '', type: '', sort: 'newest', search: '', assignee: '', dateFrom: '', dateTo: '', dateField: 'created', dashboardCard: '', dashboardSla: '', resolveTime: '', openAge: '', resolvedFrom: '', resolvedTo: '' },
+      filters: { status: '', priority: '', category: '', subcategory: '', type: '', sort: 'newest', search: '', assignee: '', dateFrom: '', dateTo: '', dateField: 'created', dashboardCard: '', dashboardSla: '', resolveTime: '', openAge: '', resolvedFrom: '', resolvedTo: '' },
       selectedIds: [],
 
       // ── API Methods ────────────────────────────────────────────────────────
@@ -239,6 +239,10 @@ export const useTicketStore = create(
       },
 
       addTicket: async (formData) => {
+        const customFieldData = {
+          ...(formData.customFieldData || {}),
+          ...(formData.subcategory ? { subcategory: formData.subcategory } : {}),
+        }
         const body = {
           subject:           formData.subject,
           type:              formData.type || 'request',
@@ -255,7 +259,7 @@ export const useTicketStore = create(
           group_id:          formData.group_id || null,
           source:            formData.source || 'portal',
           tags:              formData.tags || [],
-          custom_field_data: formData.customFieldData || {},
+          custom_field_data: customFieldData,
           due_date:          formData.dueDate || null,
           // Only send owners when explicitly set on the form; omit otherwise so
           // the backend still auto-fills them from the company registry.
@@ -295,7 +299,18 @@ export const useTicketStore = create(
         if (changes.group        !== undefined) body.group_id          = changes.group || null
         if (changes.source       !== undefined) body.source            = changes.source
         if (changes.tags         !== undefined) body.tags              = changes.tags
-        if (changes.customFieldData !== undefined) body.custom_field_data = changes.customFieldData
+        if (changes.customFieldData !== undefined || changes.subcategory !== undefined) {
+          const existingTicket = get().tickets.find(t => t._uuid === uuid)
+          const mergedCustom = {
+            ...(existingTicket?.customFieldData || {}),
+            ...(changes.customFieldData || {}),
+          }
+          if (changes.subcategory !== undefined) {
+            if (changes.subcategory) mergedCustom.subcategory = changes.subcategory
+            else delete mergedCustom.subcategory
+          }
+          body.custom_field_data = mergedCustom
+        }
         if (changes.dueDate      !== undefined) body.due_date          = changes.dueDate || null
         if (changes.owners       !== undefined) body.owners            = changes.owners || []
         const data = await api.patch(`/tickets/${uuid}`, body)
@@ -627,7 +642,7 @@ export const useTicketStore = create(
       },
 
       resetFilters: () => {
-        set({ filters: { status: '', priority: '', category: '', group: '', type: '', sort: 'newest', search: '', assignee: '', dateFrom: '', dateTo: '', dateField: 'created', dashboardCard: '', dashboardSla: '', resolveTime: '', openAge: '', resolvedFrom: '', resolvedTo: '' } })
+        set({ filters: { status: '', priority: '', category: '', subcategory: '', type: '', sort: 'newest', search: '', assignee: '', dateFrom: '', dateTo: '', dateField: 'created', dashboardCard: '', dashboardSla: '', resolveTime: '', openAge: '', resolvedFrom: '', resolvedTo: '' } })
       },
 
       toggleSelect: (uuid) => {
@@ -647,7 +662,7 @@ export const useTicketStore = create(
         if (filters.status)   result = result.filter(t => t.status === filters.status)
         if (filters.priority) result = result.filter(t => t.priority === filters.priority)
         if (filters.category) result = result.filter(t => t.category === filters.category)
-        if (filters.group)    result = result.filter(t => t.group === filters.group)
+        if (filters.subcategory) result = result.filter(t => (t.subcategory || t.customFieldData?.subcategory || '') === filters.subcategory)
         if (filters.type)     result = result.filter(t => t.type === filters.type)
         if (filters.search) {
           const q = filters.search.toLowerCase()
@@ -655,7 +670,8 @@ export const useTicketStore = create(
             (t.subject || '').toLowerCase().includes(q) ||
             (t.id || '').toLowerCase().includes(q) ||
             (t.submitter || '').toLowerCase().includes(q) ||
-            (t.category || '').toLowerCase().includes(q)
+            (t.category || '').toLowerCase().includes(q) ||
+            (t.subcategory || t.customFieldData?.subcategory || '').toLowerCase().includes(q)
           )
         }
         if (filters.assignee === 'unassigned') result = result.filter(t => !t.assignee)

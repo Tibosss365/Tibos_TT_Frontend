@@ -8,7 +8,7 @@ import { Button } from '../components/ui/Button'
 import { Modal } from '../components/ui/Modal'
 import { TicketDetailModal } from '../components/tickets/TicketDetailModal'
 import SourceBadge from '../components/tickets/SourceBadge'
-import { timeAgo, PRIORITIES, TICKET_TYPES, TICKET_TYPE_META } from '../utils/ticketUtils'
+import { timeAgo, PRIORITIES, TICKET_TYPES, TICKET_TYPE_META, getTicketSubcategory, getSubcategoriesForCategory, getMergedCategories } from '../utils/ticketUtils'
 import { useAdminStore } from '../stores/adminStore'
 import { useT } from '../utils/i18n'
 import { SlidersHorizontal, Check, Search, X, Filter, RotateCcw, Inbox, HandMetal, Loader2, ChevronDown, ChevronUp, Trash2, Tag } from 'lucide-react'
@@ -21,13 +21,14 @@ const ALL_COLUMNS = [
   { key: 'assignedTo', label: 'Assigned To' },
   { key: 'priority',   label: 'Priority' },
   { key: 'status',     label: 'Status' },
-  { key: 'category',   label: 'Category' },
-  { key: 'created',    label: 'Created' },
-  { key: 'updated',    label: 'Updated' },
+  { key: 'category',    label: 'Category' },
+  { key: 'subcategory', label: 'Subcategory' },
+  { key: 'created',     label: 'Created' },
+  { key: 'updated',     label: 'Updated' },
 ]
-const DEFAULT_COLS = ['id','subject','assignedTo','priority','status','category','updated']
+const DEFAULT_COLS = ['id','subject','assignedTo','priority','status','category','subcategory','updated']
 const STAGED_DEFAULTS = {
-  dateRange: 'all', priority: '', category: '', group: '', type: '',
+  dateRange: 'all', priority: '', category: '', subcategory: '', type: '',
   assignee: '', dateFrom: '', dateTo: '', dateField: 'created',
 }
 
@@ -66,7 +67,8 @@ export default function MyTickets() {
   const loading = ticketsLoading || !ticketsEverLoaded
   const { currentUser }                    = useUserStore()
   const { addToast }                       = useUiStore()
-  const { getCategoryName, getAgentName, categories, groups, agents } = useAdminStore()
+  const { getCategoryName, getAgentName, categories, agents } = useAdminStore()
+  const categoryOptions = getMergedCategories(categories)
   const t = useT()
 
   const [selectedTicket, setSelectedTicket]   = useState(null)
@@ -208,7 +210,7 @@ export default function MyTickets() {
   // Apply non-status staged filters
   if (applied.priority) baseTickets = baseTickets.filter(t => t.priority === applied.priority)
   if (applied.category) baseTickets = baseTickets.filter(t => t.category === applied.category)
-  if (applied.group)    baseTickets = baseTickets.filter(t => String(t.group) === String(applied.group))
+  if (applied.subcategory) baseTickets = baseTickets.filter(t => getTicketSubcategory(t) === applied.subcategory)
   if (applied.type)     baseTickets = baseTickets.filter(t => t.type === applied.type)
   if (applied.assignee) {
     if (applied.assignee === 'unassigned') baseTickets = baseTickets.filter(t => !t.assignee)
@@ -235,13 +237,13 @@ export default function MyTickets() {
   myTickets = [...myTickets].sort((a, b) => new Date(b.updated) - new Date(a.updated))
 
   // ── Derived ───────────────────────────────────────────────────────────────
-  const hasAnyFilter = !!(activeStatus || applied.priority || applied.category || applied.group ||
+  const hasAnyFilter = !!(activeStatus || applied.priority || applied.category || applied.subcategory ||
     applied.type || applied.assignee || applied.dateFrom || applied.dateTo || search)
 
   const hasPending = (
     staged.priority  !== (applied.priority  || '') ||
     staged.category  !== (applied.category  || '') ||
-    staged.group     !== (applied.group     || '') ||
+    staged.subcategory !== (applied.subcategory || '') ||
     staged.type      !== (applied.type      || '') ||
     staged.assignee  !== (applied.assignee  || '') ||
     staged.dateFrom  !== (applied.dateFrom  || '') ||
@@ -307,7 +309,8 @@ export default function MyTickets() {
             : <span className="text-xs t-muted">—</span>}
         </td>
       )
-      case 'category': return <td key={key} className="py-3 px-4 text-xs t-muted">{getCategoryName(ticket.category)}</td>
+      case 'category':    return <td key={key} className="py-3 px-4 text-xs t-muted">{getCategoryName(ticket.category)}</td>
+      case 'subcategory': return <td key={key} className="py-3 px-4 text-xs t-muted">{getTicketSubcategory(ticket) || '—'}</td>
       case 'created':  return <td key={key} className="py-3 px-4 text-xs t-sub">{timeAgo(ticket.created)}</td>
       case 'updated':  return <td key={key} className="py-3 px-4 text-xs t-sub">{timeAgo(ticket.updated_at)}</td>
       default: return null
@@ -515,16 +518,16 @@ export default function MyTickets() {
                 {PRIORITIES.map(p => <option key={p} value={p}>{cap(p)}</option>)}
               </select>
 
-              <select value={staged.category} onChange={e => setSF('category', e.target.value)} className={selectCls}>
+              <select value={staged.category} onChange={e => { setSF('category', e.target.value); setSF('subcategory', '') }} className={selectCls}>
                 <option value="">All Categories</option>
-                {[...categories].sort((a,b) => a.sortOrder - b.sortOrder).map(c => (
-                  <option key={c.id} value={c.id}>{getCategoryName(c.id)}</option>
+                {categoryOptions.map(c => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </select>
 
-              <select value={staged.group} onChange={e => setSF('group', e.target.value)} className={selectCls}>
-                <option value="">All Groups</option>
-                {(groups||[]).map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+              <select value={staged.subcategory} onChange={e => setSF('subcategory', e.target.value)} className={selectCls}>
+                <option value="">All Subcategories</option>
+                {getSubcategoriesForCategory(staged.category).map(sub => <option key={sub} value={sub}>{sub}</option>)}
               </select>
 
               <select value={staged.type} onChange={e => setSF('type', e.target.value)} className={selectCls}>

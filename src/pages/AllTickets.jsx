@@ -13,7 +13,7 @@ import { Modal } from '../components/ui/Modal'
 import { Card } from '../components/ui/Card'
 import { TicketDetailModal } from '../components/tickets/TicketDetailModal'
 import SourceBadge from '../components/tickets/SourceBadge'
-import { STATUSES, PRIORITIES, TICKET_TYPES, TICKET_TYPE_META, timeAgo, getSlaInfo, fmtDateTime } from '../utils/ticketUtils'
+import { STATUSES, PRIORITIES, TICKET_TYPES, TICKET_TYPE_META, timeAgo, getSlaInfo, fmtDateTime, getTicketSubcategory, getSubcategoriesForCategory, getMergedCategories } from '../utils/ticketUtils'
 import { useT } from '../utils/i18n'
 import { BASE } from '../api/client'
 
@@ -27,8 +27,8 @@ const ALL_COLUMNS = [
   { key: 'status',        label: 'Status',                 section: 'Ticket' },
   { key: 'sla',           label: 'SLA',                    section: 'SLA & quality' },
   { key: 'source',        label: 'Source',                 section: 'Ticket' },
-  { key: 'group',         label: 'Group',                  section: 'Ticket' },
   { key: 'category',      label: 'Category',               section: 'Ticket' },
+  { key: 'subcategory',   label: 'Subcategory',            section: 'Ticket' },
   { key: 'assignee',      label: 'Assignee',               section: 'Ticket' },
   { key: 'tags',          label: 'Tags',                   section: 'Ticket' },
   { key: 'description',   label: 'Description',            section: 'Ticket' },
@@ -53,14 +53,15 @@ const ALL_COLUMNS = [
   { key: 'holdReason',    label: 'On-hold reason',         section: 'Resolution' },
 ]
 const COLUMN_SECTIONS = ['Ticket', 'Requester', 'Dates & time', 'SLA & quality', 'Resolution']
-const DEFAULT_COLS = ['id','type','subject','priority','status','sla','group','category','assignee','updated']
+const DEFAULT_COLS = ['id','type','subject','priority','status','sla','category','subcategory','assignee','updated']
 const COLS_STORAGE_KEY = 'allTicketsVisibleColumns'
 
 // The agent's chosen columns are a display preference, remembered in this browser.
 const loadSavedCols = () => {
   try {
     const saved = JSON.parse(localStorage.getItem(COLS_STORAGE_KEY) || 'null')
-    const valid = Array.isArray(saved) ? saved.filter(k => ALL_COLUMNS.some(c => c.key === k)) : []
+    const migrated = Array.isArray(saved) ? saved.map(k => (k === 'group' ? 'subcategory' : k)) : []
+    const valid = [...new Set(migrated.filter(k => ALL_COLUMNS.some(c => c.key === k)))]
     return valid.length ? valid : DEFAULT_COLS
   } catch { return DEFAULT_COLS }
 }
@@ -81,7 +82,7 @@ const clip = (text, n) => { const t = String(text || '').replace(/<[^>]*>/g, ' '
 
 // ── Staged filter defaults ────────────────────────────────────────────────────
 const STAGED_DEFAULTS = {
-  dateRange: 'all', priority: '', category: '', group: '', type: '',
+  dateRange: 'all', priority: '', category: '', subcategory: '', type: '',
   assignee: '', dateFrom: '', dateTo: '', dateField: 'created', resolveTime: '',
   openAge: '', resolvedFrom: '', resolvedTo: '',
 }
@@ -155,7 +156,8 @@ export default function AllTickets() {
     selectedIds, toggleSelect, selectAll, clearSelection,
     bulkUpdate, softBulkDelete, getFilteredTickets,
   } = useTicketStore()
-  const { getAgentName, getCategoryName, categories, groups, getGroupName, agents, resolutionCodes, fetchResolutionCodes } = useAdminStore()
+  const { getAgentName, getCategoryName, categories, agents, resolutionCodes, fetchResolutionCodes } = useAdminStore()
+  const categoryOptions = getMergedCategories(categories)
   const { addToast } = useUiStore()
   const availableResolutionCodes = resolutionCodes.length ? resolutionCodes : DEFAULT_RESOLUTION_CODES
   const t = useT()
@@ -171,7 +173,7 @@ export default function AllTickets() {
     dateRange: 'all',
     priority:  filters.priority  || '',
     category:  filters.category  || '',
-    group:     filters.group     || '',
+    subcategory: filters.subcategory || '',
     type:      filters.type      || '',
     assignee:  filters.assignee  || '',
     resolveTime: filters.resolveTime || '',
@@ -220,7 +222,7 @@ export default function AllTickets() {
       status: dashboard.status || '',
       priority: dashboard.priority || '',
       category: dashboard.category || '',
-      group: dashboard.group || '',
+      subcategory: dashboard.subcategory || '',
       type: dashboard.type || '',
       assignee: dashboard.assignee || '',
       resolveTime: dashboard.resolveTime || '',
@@ -242,7 +244,7 @@ export default function AllTickets() {
 
     resetFilters()
     Object.entries(next).forEach(([key, value]) => setFilter(key, value))
-    setStaged({ ...STAGED_DEFAULTS, priority: next.priority, category: next.category, group: next.group, type: next.type, assignee: next.assignee, resolveTime: next.resolveTime, openAge: next.openAge, resolvedFrom: next.resolvedFrom, resolvedTo: next.resolvedTo, dateFrom: next.dateFrom, dateTo: next.dateTo, dateRange: (next.dateFrom || next.dateTo) ? 'custom' : 'all' })
+    setStaged({ ...STAGED_DEFAULTS, priority: next.priority, category: next.category, subcategory: next.subcategory, type: next.type, assignee: next.assignee, resolveTime: next.resolveTime, openAge: next.openAge, resolvedFrom: next.resolvedFrom, resolvedTo: next.resolvedTo, dateFrom: next.dateFrom, dateTo: next.dateTo, dateRange: (next.dateFrom || next.dateTo) ? 'custom' : 'all' })
     setDashboardCardFilter(card)
     setDashboardNote(location.state?.dashboardLabel || '')
     window.history.replaceState({}, '')
@@ -393,7 +395,7 @@ export default function AllTickets() {
 
 
   const hasSearch    = !!filters.search
-  const hasAnyFilter = !!(filters.resolveTime || filters.openAge || filters.resolvedFrom || filters.resolvedTo || filters.status || filters.priority || filters.category || filters.group || filters.type || filters.assignee || filters.dateFrom || filters.dateTo || filters.dashboardCard || filters.dashboardSla || hasSearch)
+  const hasAnyFilter = !!(filters.resolveTime || filters.openAge || filters.resolvedFrom || filters.resolvedTo || filters.status || filters.priority || filters.category || filters.subcategory || filters.type || filters.assignee || filters.dateFrom || filters.dateTo || filters.dashboardCard || filters.dashboardSla || hasSearch)
   const dashboardCardLabel = {
     open: 'Open Tickets',
     unassigned: 'Unassigned Tickets',
@@ -411,7 +413,7 @@ export default function AllTickets() {
   const hasPending = (
     staged.priority  !== (filters.priority  || '') ||
     staged.category  !== (filters.category  || '') ||
-    staged.group     !== (filters.group     || '') ||
+    staged.subcategory !== (filters.subcategory || '') ||
     staged.type      !== (filters.type      || '') ||
     staged.assignee  !== (filters.assignee  || '') ||
     staged.resolveTime !== (filters.resolveTime || '') ||
@@ -428,7 +430,7 @@ export default function AllTickets() {
     let result = [...tickets]
     if (filters.priority) result = result.filter(t => t.priority === filters.priority)
     if (filters.category) result = result.filter(t => t.category === filters.category)
-    if (filters.group)    result = result.filter(t => t.group === filters.group)
+    if (filters.subcategory) result = result.filter(t => getTicketSubcategory(t) === filters.subcategory)
     if (filters.type)     result = result.filter(t => t.type === filters.type)
     if (filters.assignee) {
       if (filters.assignee === 'unassigned') result = result.filter(t => !t.assignee)
@@ -517,20 +519,8 @@ export default function AllTickets() {
           })()}
         </td>
       )
-      case 'group': return (
-        <td key={key} className="py-3 px-3 whitespace-nowrap">
-          {ticket.group ? (() => {
-            const g = groups.find(x => x.id === ticket.group)
-            return g
-              ? <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full"
-                  style={{ background: g.color+'20', color: g.color, border: `1px solid ${g.color}40` }}>
-                  <span className="w-1.5 h-1.5 rounded-full" style={{ background: g.color }} />{g.name}
-                </span>
-              : <span className="text-xs t-muted">—</span>
-          })() : <span className="text-xs t-muted">—</span>}
-        </td>
-      )
-      case 'category':  return <td key={key} className="py-3 px-3 text-xs t-muted whitespace-nowrap">{getCategoryName(ticket?.category)}</td>
+      case 'category':    return <td key={key} className="py-3 px-3 text-xs t-muted whitespace-nowrap">{getCategoryName(ticket?.category)}</td>
+      case 'subcategory': return <td key={key} className="py-3 px-3 text-xs t-muted whitespace-nowrap">{getTicketSubcategory(ticket) || '—'}</td>
       case 'assignee':  return <td key={key} className="py-3 px-3 text-xs t-muted whitespace-nowrap">{getAgentName(ticket?.assignee)}</td>
       case 'submitter': return <td key={key} className="py-3 px-3 text-xs t-muted whitespace-nowrap">{ticket.submitter || '—'}</td>
       case 'created':   return <td key={key} className="py-3 px-3 text-xs t-sub whitespace-nowrap">{timeAgo(ticket?.created)}</td>
@@ -655,16 +645,16 @@ export default function AllTickets() {
                 {PRIORITIES.map(p => <option key={p} value={p}>{cap(p)}</option>)}
               </select>
 
-              <select value={staged.category} onChange={e => setSF('category', e.target.value)} className={selectCls}>
+              <select value={staged.category} onChange={e => { setSF('category', e.target.value); setSF('subcategory', '') }} className={selectCls}>
                 <option value="">All Categories</option>
-                {[...categories].sort((a,b) => a.sortOrder - b.sortOrder).map(c => (
-                  <option key={c.id} value={c.id}>{getCategoryName(c.id)}</option>
+                {categoryOptions.map(c => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </select>
 
-              <select value={staged.group} onChange={e => setSF('group', e.target.value)} className={selectCls}>
-                <option value="">All Groups</option>
-                {(groups||[]).map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+              <select value={staged.subcategory} onChange={e => setSF('subcategory', e.target.value)} className={selectCls}>
+                <option value="">All Subcategories</option>
+                {getSubcategoriesForCategory(staged.category).map(sub => <option key={sub} value={sub}>{sub}</option>)}
               </select>
 
               <select value={staged.type} onChange={e => setSF('type', e.target.value)} className={selectCls}>

@@ -145,6 +145,7 @@ export function normalizeTicket(t) {
     subject:     t.subject,
     type:        t.type || 'request',
     category:    t.category,
+    subcategory: t.subcategory || t.custom_field_data?.subcategory || '',
     priority:    t.priority,
     status:      t.status,
     company:     t.company || '',

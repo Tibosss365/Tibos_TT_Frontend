@@ -13,7 +13,7 @@ import { StatsCard } from '../components/ui/StatsCard'
 import { Card, CardHeader } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { PriorityBadge } from '../components/ui/Badge'
-import { fmtSlaSeconds } from '../utils/ticketUtils'
+import { fmtSlaSeconds, getTicketSubcategory, getSubcategoriesForCategory, getMergedCategories } from '../utils/ticketUtils'
 import { withFullDescriptions } from '../utils/fullDescriptions'
 
 const DashboardCharts = lazy(() => import('../components/dashboard/DashboardCharts'))
@@ -48,7 +48,7 @@ const STATUS_ACTIVE_CLS = {
 
 const EMPTY_FILTERS = {
   dateRange: 'all', dateFrom: '', dateTo: '',
-  status: '', priority: '', category: '', group: '', type: '', sla: '',
+  status: '', priority: '', category: '', subcategory: '', type: '', sla: '',
 }
 
 const AGENT_PERIODS = [
@@ -221,7 +221,8 @@ export default function Dashboard() {
   // page of tickets that arrives, so they wait for the first complete load.
   const [chartsReady, setChartsReady] = useState(false)
   useEffect(() => { if (ticketsLoaded) setChartsReady(true) }, [ticketsLoaded])
-  const { getAgentName, getCategoryName, categories, groups, agents } = useAdminStore()
+  const { getAgentName, getCategoryName, categories, agents } = useAdminStore()
+  const categoryOptions = useMemo(() => getMergedCategories(categories), [categories])
   const addToast = useUiStore(state => state.addToast)
   const navigate = useNavigate()
   const [dashboardDay, setDashboardDay] = useState(() => new Date())
@@ -270,8 +271,8 @@ export default function Dashboard() {
     if (dashFilters.priority) parts.push(`Priority: ${dashFilters.priority}`)
     if (dashFilters.type)     parts.push(`Type: ${dashFilters.type}`)
     if (dashFilters.sla)      parts.push(dashFilters.sla === 'overdue' ? 'SLA Overdue' : `Priority: ${dashFilters.sla}`)
-    if (dashFilters.category) parts.push(`Category: ${getCategoryName(dashFilters.category)}`)
-    if (dashFilters.group)    parts.push(`Group: ${groups.find(g => g.id === dashFilters.group)?.name || dashFilters.group}`)
+    if (dashFilters.category)    parts.push(`Category: ${getCategoryName(dashFilters.category)}`)
+    if (dashFilters.subcategory) parts.push(`Subcategory: ${dashFilters.subcategory}`)
     return parts.length ? parts.join(' · ') : 'All Time (no filter)'
   }
   // Only active agents should appear in the report's agent-wise breakdown.
@@ -427,7 +428,7 @@ export default function Dashboard() {
   const [dashFilters, setDashFilters] = useState(EMPTY_FILTERS)  // applied
   const [staged, setStaged]           = useState(EMPTY_FILTERS)  // in-progress
   const [apiStats, setApiStats] = useState(null)
-  const apiStatsCanRepresentFilters = !dashFilters.group && !dashFilters.type && !dashFilters.sla
+  const apiStatsCanRepresentFilters = !dashFilters.subcategory && !dashFilters.type && !dashFilters.sla
 
   // Load headline totals independently from the full ticket history. The
   // dashboard can show accurate counts while detailed tables/charts refresh.
@@ -474,7 +475,7 @@ export default function Dashboard() {
     dashFilters.status,
     dashFilters.priority,
     dashFilters.category,
-    dashFilters.group,
+    dashFilters.subcategory,
     dashFilters.type,
     dashFilters.sla,
   ].filter(Boolean).length
@@ -507,7 +508,7 @@ export default function Dashboard() {
       }
       if (dashFilters.priority && ticket.priority !== dashFilters.priority) return false
       if (dashFilters.category && ticket.category !== dashFilters.category) return false
-      if (dashFilters.group && ticket.group !== dashFilters.group) return false
+      if (dashFilters.subcategory && getTicketSubcategory(ticket) !== dashFilters.subcategory) return false
       if (dashFilters.type && ticket.type !== dashFilters.type) return false
       if (dashFilters.sla === 'open' && ticket.status !== 'open') return false
       if (dashFilters.sla === 'in-progress' && ticket.status !== 'in-progress') return false
@@ -807,23 +808,23 @@ export default function Dashboard() {
 
               <select
                 value={staged.category}
-                onChange={e => setSF('category', e.target.value)}
+                onChange={e => { setSF('category', e.target.value); setSF('subcategory', '') }}
                 className={selectCls}
               >
                 <option value="">All Categories</option>
-                {categories.map(c => (
+                {categoryOptions.map(c => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </select>
 
               <select
-                value={staged.group}
-                onChange={e => setSF('group', e.target.value)}
+                value={staged.subcategory}
+                onChange={e => setSF('subcategory', e.target.value)}
                 className={selectCls}
               >
-                <option value="">All Groups</option>
-                {(groups || []).map(g => (
-                  <option key={g.id} value={g.id}>{g.name}</option>
+                <option value="">All Subcategories</option>
+                {getSubcategoriesForCategory(staged.category).map(sub => (
+                  <option key={sub} value={sub}>{sub}</option>
                 ))}
               </select>
 

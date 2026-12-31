@@ -1,4 +1,26 @@
 import { useAdminStore } from '../stores/adminStore'
+import ticketCategories from '../data/ticketCategories.json'
+
+export const TICKET_CATEGORIES = ticketCategories
+
+export function getTicketSubcategory(ticket) {
+  return ticket?.subcategory || ticket?.customFieldData?.subcategory || ticket?.custom_field_data?.subcategory || ''
+}
+
+export function getSubcategoriesForCategory(categoryId) {
+  if (!categoryId) return [...new Set(ticketCategories.flatMap(c => c.subcategories))]
+  const match = ticketCategories.find(c => c.id === categoryId)
+  return match ? match.subcategories : []
+}
+
+export function getMergedCategories(backendCategories = []) {
+  const byId = new Map()
+  ticketCategories.forEach(c => byId.set(c.id, { id: c.id, name: c.name }))
+  ;(backendCategories || []).forEach(c => {
+    if (c?.id && !byId.has(c.id)) byId.set(c.id, { id: c.id, name: c.name || c.id })
+  })
+  return [...byId.values()]
+}
 
 export const STATUSES      = ['open', 'in-progress', 'on-hold', 'resolved', 'closed']
 export const PRIORITIES    = ['critical', 'high', 'medium', 'low']

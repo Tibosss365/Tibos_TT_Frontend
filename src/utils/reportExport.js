@@ -121,6 +121,7 @@ export function buildReportData(tickets, getAgentName, opts = {}) {
     contactEmail: t.email || '',
     contactPhone: t.phone || '',
     category: t.category ? getCategoryName(t.category) : '',
+    subcategory: t.subcategory || t.customFieldData?.subcategory || '',
     status: STATUS_LABEL[t.status] || t.status || '',
     priority: t.priority || '',
     agent: t.assignee ? getAgentName(t.assignee) : 'Unassigned',
@@ -243,7 +244,7 @@ export async function exportTicketsExcel(tickets, getAgentName, meta = {}) {
   XLSX.utils.book_append_sheet(wb, ws1, 'Summary')
 
   // ── Tickets sheet ──
-  const tRows = [['Ticket #', 'Name', 'Subject', 'Incident', 'Description', 'Company', 'Contact Person', 'Contact Email', 'Contact Phone', 'Category', 'Status', 'Priority', 'Agent', 'Hold Reason', 'Resolution', 'Resolution Code', 'Created', 'Updated', 'Due Date', 'Asset', 'Source', 'Tags', 'Custom Fields', 'Attachments', 'Owners', 'Tasks', 'Work Logs', 'First Responded', 'CSAT Rating', 'CSAT Comment', 'SLA Status', 'SLA Start', 'SLA Due']]
+  const tRows = [['Ticket #', 'Name', 'Subject', 'Incident', 'Description', 'Company', 'Contact Person', 'Contact Email', 'Contact Phone', 'Category', 'Subcategory', 'Status', 'Priority', 'Agent', 'Hold Reason', 'Resolution', 'Resolution Code', 'Created', 'Updated', 'Due Date', 'Asset', 'Source', 'Tags', 'Custom Fields', 'Attachments', 'Owners', 'Tasks', 'Work Logs', 'First Responded', 'CSAT Rating', 'CSAT Comment', 'SLA Status', 'SLA Start', 'SLA Due']]
   // Excel limits a single cell to 32,767 characters. Split unusually long
   // descriptions over continuation columns so exports retain the full text.
   const maxCellCharacters = 32767
@@ -254,7 +255,7 @@ export async function exportTicketsExcel(tickets, getAgentName, meta = {}) {
   d.ticketRows.forEach(t => {
     const description = t.description || ''
     const parts = Array.from({ length: descriptionParts }, (_, index) => description.slice(index * maxCellCharacters, (index + 1) * maxCellCharacters))
-    tRows.push([t.id, t.name, t.subject, t.incident, ...parts, t.company, t.contactName, t.contactEmail, t.contactPhone, t.category, t.status, t.priority, t.agent, t.holdReason, t.resolution, t.resolutionCode, t.created, t.updated, t.dueDate, t.asset, t.source, t.tags, t.customFields, t.attachments, t.owners, t.tasks, t.workLogs, t.firstResponse, t.csatRating, t.csatComment, t.slaStatus, t.slaStart, t.slaDue])
+    tRows.push([t.id, t.name, t.subject, t.incident, ...parts, t.company, t.contactName, t.contactEmail, t.contactPhone, t.category, t.subcategory, t.status, t.priority, t.agent, t.holdReason, t.resolution, t.resolutionCode, t.created, t.updated, t.dueDate, t.asset, t.source, t.tags, t.customFields, t.attachments, t.owners, t.tasks, t.workLogs, t.firstResponse, t.csatRating, t.csatComment, t.slaStatus, t.slaStart, t.slaDue])
   })
   const ws2 = XLSX.utils.aoa_to_sheet(tRows)
   ws2['!cols'] = [
