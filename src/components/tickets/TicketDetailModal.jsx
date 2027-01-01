@@ -1679,13 +1679,27 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
                         ) : (
                           /* Internal comment form */
                           <>
-                            <div className={labelCls}>{t('addComment')}</div>
+                            {isEndUser ? (
+                              <div className={labelCls}>{t('addComment')}</div>
+                            ) : (
+                              <div role="group" aria-label="Who sees this" className="flex gap-4 border-b border-glass">
+                                {[[true, 'Reply to customer'], [false, 'Internal note']].map(([send, label]) => (
+                                  <button key={label} type="button" aria-pressed={sendToCustomer === send} onClick={() => setSendToCustomer(send)}
+                                    className={`pb-2 text-xs font-semibold border-b-2 -mb-px ${sendToCustomer === send
+                                      ? (send ? 'border-indigo-500 t-main' : 'border-amber-500 text-amber-700 dark:text-amber-400')
+                                      : 'border-transparent t-muted hover:t-main'}`}>
+                                    {label}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
                             <textarea
                               value={comment}
                               onChange={e => setComment(e.target.value)}
                               onPaste={handleComposePaste}
-                              className="glass-input w-full text-sm resize-none"
+                              className={`glass-input w-full text-sm resize-none ${!isEndUser && !sendToCustomer ? '!bg-amber-500/10 !border-amber-500/50' : ''}`}
                               rows={3}
+                              aria-label={isEndUser ? 'Comment' : sendToCustomer ? 'Reply to customer' : 'Internal note, staff only'}
                               placeholder="Write a comment… (paste screenshots directly with Ctrl+V)"
                             />
 
@@ -1741,20 +1755,6 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
                                       </div>
                                     )}
                                   </div>
-                                )}
-                                {!isEndUser && (
-                                  <label className="flex items-center gap-2 cursor-pointer select-none">
-                                    <div
-                                      onClick={() => setSendToCustomer(v => !v)}
-                                      className={`w-8 h-4 rounded-full transition-colors flex-shrink-0 relative cursor-pointer ${sendToCustomer ? 'bg-sky-500' : 'bg-black/15 dark:bg-white/15'}`}
-                                    >
-                                      <div className={`absolute top-0.5 w-3 h-3 rounded-full bg-white shadow transition-transform ${sendToCustomer ? 'translate-x-4' : 'translate-x-0.5'}`} />
-                                    </div>
-                                    <span className="text-xs t-sub flex items-center gap-1">
-                                      <Mail size={11} className={sendToCustomer ? 'text-sky-500' : ''} />
-                                      {sendToCustomer ? <span className="text-sky-500 font-medium">Send to customer</span> : 'Internal only'}
-                                    </span>
-                                  </label>
                                 )}
                               </div>
                               <Button variant={sendToCustomer ? 'primary' : 'ghost'} size="sm" onClick={handleComment} disabled={uploading} className="flex-shrink-0">

@@ -203,6 +203,8 @@ export const useAdminStore = create(
             default_priority: current.defaultPriority,
             auto_assign_enabled:       !!current.autoAssignEnabled,
             auto_assign_after_minutes: Number(current.autoAssignAfterMinutes) || 30,
+            ...(current.autoCloseDays !== undefined ? { auto_close_days: Number(current.autoCloseDays) || 0 } : {}),
+            ...(current.requireTasksDone !== undefined ? { require_tasks_done: !!current.requireTasksDone } : {}),
           })
         } catch (e) {
           console.error('updateTicketSettings backend error', e)
@@ -221,6 +223,8 @@ export const useAdminStore = create(
               defaultPriority: data.default_priority || 'medium',
               autoAssignEnabled:      !!data.auto_assign_enabled,
               autoAssignAfterMinutes: data.auto_assign_after_minutes || 30,
+              autoCloseDays:    data.auto_close_days || 0,
+              requireTasksDone: !!data.require_tasks_done,
             },
           }))
         } catch (e) {
@@ -269,6 +273,7 @@ export const useAdminStore = create(
           workStart:     data.work_start     || '09:00',
           workEnd:       data.work_end       || '20:00',
           pauseOn:       data.pause_on       || ['on-hold'],
+        holidays:      data.holidays       || [],
         },
       })
     } catch (e) {
@@ -402,6 +407,8 @@ export const useAdminStore = create(
       work_start:      slaValues.workStart     || '09:00',
       work_end:        slaValues.workEnd       || '20:00',
       pause_on:        slaValues.pauseOn       || ['on-hold'],
+      // Sent only once loaded from the server, so a save can never wipe the list
+      ...(Array.isArray(slaValues.holidays) ? { holidays: slaValues.holidays.filter(h => h.date) } : {}),
     }
     const data = await api.put('/admin/sla', body)
     set({
@@ -416,6 +423,7 @@ export const useAdminStore = create(
         workStart:     data.work_start     || '09:00',
         workEnd:       data.work_end       || '20:00',
         pauseOn:       data.pause_on       || ['on-hold'],
+        holidays:      data.holidays       || [],
       },
     })
   },

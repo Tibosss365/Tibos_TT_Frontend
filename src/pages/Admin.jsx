@@ -2925,6 +2925,9 @@ export default function Admin() {
   useEffect(() => {
     setTktEdits(p => ({ ...p, autoAssignEnabled: !!ticketSettings.autoAssignEnabled, autoAssignAfterMinutes: ticketSettings.autoAssignAfterMinutes || 30 }))
   }, [ticketSettings.autoAssignEnabled, ticketSettings.autoAssignAfterMinutes])
+  useEffect(() => {
+    setTktEdits(p => ({ ...p, autoCloseDays: ticketSettings.autoCloseDays, requireTasksDone: ticketSettings.requireTasksDone }))
+  }, [ticketSettings.autoCloseDays, ticketSettings.requireTasksDone])
   const [tplEdits, setTplEdits] = useState({
     ticketOpen:       { ...(emailTemplates.ticketOpen       || DEFAULT_EMAIL_TEMPLATES.ticketOpen) },
     ticketInProgress: { ...(emailTemplates.ticketInProgress || DEFAULT_EMAIL_TEMPLATES.ticketInProgress) },
@@ -3175,7 +3178,9 @@ export default function Admin() {
     workStart:     slaSettings.workStart     || '09:00',
     workEnd:       slaSettings.workEnd       || '20:00',
     pauseOn:       slaSettings.pauseOn       || ['on-hold'],
+    holidays:      slaSettings.holidays,
   })
+  useEffect(() => { setSlaEdits(s => ({ ...s, holidays: slaSettings.holidays })) }, [slaSettings.holidays])
   const [emailEdits, setEmailEdits] = useState({ ...emailConfig })
   const [emailSaving, setEmailSaving] = useState(false)
   const [triggersEdits, setTriggersEdits] = useState({ ...emailTriggers })
@@ -4118,6 +4123,45 @@ export default function Admin() {
             </div>
           </Card>
 
+          {/* ── Resolving and closing ───────────────────────────────────────── */}
+          <Card>
+            <CardHeader
+              title="Resolving and closing"
+              subtitle="Rules for finishing a ticket"
+              action={
+                <Button variant="primary" size="sm" onClick={handleSaveTicketSettings}>
+                  <Save size={13} /> Save
+                </Button>
+              }
+            />
+            <div className="space-y-4">
+              <div>
+                <label htmlFor="auto-close-days" className="block text-[10px] font-bold t-sub uppercase tracking-wider mb-1.5">
+                  Close resolved tickets after (days)
+                </label>
+                <input
+                  id="auto-close-days" type="number" min={0} max={365}
+                  className={`${inputCls} max-w-[140px]`}
+                  value={tktEdits.autoCloseDays ?? 0}
+                  onChange={e => setTktEdits(p => ({ ...p, autoCloseDays: e.target.value === '' ? '' : Math.max(0, Math.min(365, Number(e.target.value))) }))}
+                />
+                <p className="text-[11px] t-sub mt-1.5">
+                  0 = never. Older resolved tickets are closed too, within an hour of saving. No email is sent.
+                  A ticket the customer has emailed since it was resolved stays open.
+                </p>
+              </div>
+              <label className="flex items-center gap-2.5 cursor-pointer w-fit">
+                <input
+                  type="checkbox"
+                  className="w-4 h-4 accent-indigo-500"
+                  checked={!!tktEdits.requireTasksDone}
+                  onChange={e => setTktEdits(p => ({ ...p, requireTasksDone: e.target.checked }))}
+                />
+                <span className="text-sm t-main font-medium">All tasks must be done before resolving or closing</span>
+              </label>
+            </div>
+          </Card>
+
           {/* ── On-Hold Reasons ─────────────────────────────────────────────── */}
           <Card>
             <CardHeader title="On-Hold Reasons" subtitle="Reasons agents can select when placing a ticket on hold" />
@@ -4836,6 +4880,36 @@ export default function Admin() {
                     </div>
                   )}
                 </div>
+              </Card>
+
+              <Card>
+                <CardHeader title="Holidays" subtitle="Days the desk is closed. Used in Business Hours mode." />
+                <ul className="space-y-2">
+                  {(slaEdits.holidays || []).map((h, i) => (
+                    <li key={i} className="flex items-center gap-2">
+                      <input type="date" aria-label="Holiday date" className="glass-input text-sm !w-40 flex-shrink-0" value={h.date}
+                        onChange={e => setSlaEdits(s => ({ ...s, holidays: s.holidays.map((x, j) => j === i ? { ...x, date: e.target.value } : x) }))} />
+                      <input aria-label="Holiday name" placeholder="Name (e.g. Pongal)" maxLength={120} className="glass-input text-sm min-w-0 flex-1" value={h.name}
+                        onChange={e => setSlaEdits(s => ({ ...s, holidays: s.holidays.map((x, j) => j === i ? { ...x, name: e.target.value } : x) }))} />
+                      <button type="button" aria-label={`Remove ${h.name || h.date || 'holiday'}`} className="p-2 rounded-lg t-muted hover:text-rose-500 hover:bg-rose-500/10"
+                        onClick={() => setSlaEdits(s => ({ ...s, holidays: s.holidays.filter((_, j) => j !== i) }))}>
+                        <Trash2 size={14} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {Array.isArray(slaEdits.holidays) ? (
+                  <>
+                    {slaEdits.holidays.length === 0 && <p className="text-xs t-muted">No holidays added yet.</p>}
+                    <Button variant="ghost" size="sm" className="mt-3"
+                      onClick={() => setSlaEdits(s => ({ ...s, holidays: [...s.holidays, { date: '', name: '' }] }))}>
+                      <Plus size={13} /> Add holiday
+                    </Button>
+                    <p className="text-[11px] t-sub mt-2">Press "Save SLA Settings" above to apply.</p>
+                  </>
+                ) : (
+                  <p className="text-xs t-muted">Loading…</p>
+                )}
               </Card>
 
             </div>
