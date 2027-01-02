@@ -187,6 +187,7 @@ export function normalizeTicket(t) {
       text:    ev.text,
       ts:      ev.created_at,
       author:  ev.author?.name || '',
+      authorRole: ev.author?.role || '',
       from:    ev.email_from    || '',
       to:      ev.email_to      || '',
       cc:      ev.email_cc      || '',
