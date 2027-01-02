@@ -3,6 +3,9 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import { Layout } from './components/layout/Layout'
 const Login = lazy(() => import('./pages/Login'))
 const TechHome = lazy(() => import('./pages/TechHome'))
+const ManagerHome = lazy(() => import('./pages/Manager').then(m => ({ default: m.ManagerHome })))
+const ManagerTeam = lazy(() => import('./pages/Manager').then(m => ({ default: m.ManagerTeam })))
+const ManagerReports = lazy(() => import('./pages/Manager').then(m => ({ default: m.ManagerReports })))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const CompanyDashboard = lazy(() => import('./pages/CompanyDashboard'))
 const AllTickets = lazy(() => import('./pages/AllTickets'))
@@ -38,6 +41,17 @@ function StaffOnly({ children }) {
   return children
 }
 
+// An admin starts on the manager's screen, a technician on the ticket list
+function AppHome() {
+  const role = useUserStore(s => s.currentUser?.role)
+  return role === 'admin' ? <ManagerHome /> : <TechHome />
+}
+
+function AdminOnly({ children }) {
+  const role = useUserStore(s => s.currentUser?.role)
+  return role === 'admin' ? children : <Navigate to="/tech" replace />
+}
+
 export default function App() {
   const { isDark } = useUiStore()
   const language = useAdminStore(s => s.systemSettings?.language || 'en')
@@ -67,7 +81,10 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route element={<Layout />}>
         <Route index element={<DefaultRedirect />} />
-        <Route path="/tech"              element={<StaffOnly><TechHome /></StaffOnly>} />
+        <Route path="/tech"              element={<StaffOnly><AppHome /></StaffOnly>} />
+        <Route path="/tech/tickets"      element={<StaffOnly><TechHome /></StaffOnly>} />
+        <Route path="/tech/team"         element={<AdminOnly><ManagerTeam /></AdminOnly>} />
+        <Route path="/tech/reports"      element={<AdminOnly><ManagerReports /></AdminOnly>} />
         <Route path="/dashboard"         element={<StaffOnly><Dashboard /></StaffOnly>} />
         <Route path="/companies"         element={<StaffOnly><CompanyDashboard /></StaffOnly>} />
         <Route path="/tickets"           element={<StaffOnly><AllTickets /></StaffOnly>} />

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef } from 'react'
-import { Outlet, Navigate, useLocation } from 'react-router-dom'
+import { Outlet, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 import { ToastContainer } from '../ui/Toast'
@@ -10,8 +10,9 @@ import { useAdminStore } from '../../stores/adminStore'
 import { useNotificationStore } from '../../stores/notificationStore'
 import { useUiStore } from '../../stores/uiStore'
 import { inTechApp } from '../../utils/techApp'
+const ManagerTabs = lazy(() => import('../../pages/Manager').then(module => ({ default: module.ManagerTabs })))
 const TicketDetailModal = lazy(() => import('../tickets/TicketDetailModal').then(module => ({ default: module.TicketDetailModal })))
-const TICKET_DATA_PATHS = new Set(['/dashboard', '/tickets', '/tickets/mine', '/companies', '/tech'])
+const TICKET_DATA_PATHS = new Set(['/dashboard', '/tickets', '/tickets/mine', '/companies', '/tech', '/tech/tickets', '/tech/team', '/tech/reports'])
 // The only pages inside the technician app
 const APP_PAGES = /^\/(tech|tickets\/new|tickets\/my-portal|knowledge)(\/|$)/
 
@@ -28,6 +29,10 @@ export function Layout() {
   const { activeModal, closeModal, sidebarOpen, toggleSidebar } = useUiStore()
   const sseRef = useRef(null)
   const location = useLocation()
+  const navigate = useNavigate()
+  const navigateRef = useRef(navigate)
+  navigateRef.current = navigate
+  const isAdmin = useUserStore(s => s.currentUser?.role === 'admin')
   const pathRef = useRef(location.pathname)
   pathRef.current = location.pathname
 
@@ -117,7 +122,7 @@ export function Layout() {
 
     const path = location.pathname
     const needsTicketData = TICKET_DATA_PATHS.has(path)
-    const needsReferenceData = ['/dashboard', '/tickets', '/tickets/mine', '/tickets/new', '/tech'].includes(path)
+    const needsReferenceData = ['/dashboard', '/tickets', '/tickets/mine', '/tickets/new', '/tech', '/tech/tickets', '/tech/team', '/tech/reports'].includes(path)
     if (needsTicketData && !ticketsLoaded) fetchTickets()
     if (needsReferenceData) {
       fetchAgents()
@@ -172,7 +177,12 @@ export function Layout() {
   // The app's Back button closes an open ticket before it leaves the page
   useEffect(() => {
     window.__appBack = () => {
-      if (!useUiStore.getState().activeModal) return false
+      if (window.__closeSheet) { window.__closeSheet(); return true }
+      if (!useUiStore.getState().activeModal) {
+        if (!window.location.pathname.startsWith('/tech/')) return false
+        navigateRef.current('/tech')   // from Tickets, Team or Reports back to the first screen
+        return true
+      }
       useUiStore.getState().closeModal()
       const u = new URL(window.location.href)
       ;['ticket', 'tab', 'mode'].forEach(k => u.searchParams.delete(k))
@@ -220,6 +230,9 @@ export function Layout() {
             <Outlet />
           </Suspense>
         </main>
+        {isAdmin && /^\/tech(\/|$)/.test(location.pathname) && (
+          <Suspense fallback={null}><ManagerTabs /></Suspense>
+        )}
       </div>
 
       <ToastContainer />
