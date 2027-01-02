@@ -5,14 +5,13 @@ import { useTicketStore } from '../../stores/ticketStore'
 import { useUserStore } from '../../stores/userStore'
 import { useUiStore } from '../../stores/uiStore'
 
-// One search about the ticket, started when `run` is true: what came back, or why it did not
-function useSearch(path, subject, run) {
+// One search about the ticket: what came back, or why it did not
+function useSearch(path, subject) {
   const [result, setResult] = useState(null)   // null while searching
   const [problem, setProblem] = useState('')
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    if (!run) return
     let current = true
     setResult(null)
     setProblem('')
@@ -20,7 +19,7 @@ function useSearch(path, subject, run) {
       .then(found => { if (current) setResult(found) })
       .catch(e => { if (current) setProblem(e?.message || 'unknown error') })
     return () => { current = false }
-  }, [path, subject, run, attempt])
+  }, [path, subject, attempt])
 
   return { result, problem, retry: () => setAttempt(n => n + 1) }
 }
@@ -37,7 +36,6 @@ function FoundPages({ search, empty }) {
   if (!result.articles?.length) return <p className="text-[11px] t-muted mt-1.5">{empty}</p>
   return (
     <>
-      {result.summary && <p className="text-[11px] t-main mt-1.5 leading-snug whitespace-pre-wrap break-words">{result.summary}</p>}
       <ul className="flex flex-col gap-1.5 mt-2">
         {result.articles.filter(a => /^https?:\/\//i.test(a.url)).map(a => (
           <li key={a.url} className="text-xs break-words">
@@ -52,31 +50,14 @@ function FoundPages({ search, empty }) {
   )
 }
 
-/** Pages on the web about the ticket's problem. Microsoft's search is free and runs by itself;
- *  the AI search of the whole web costs money, so it waits for a click. */
+/** Microsoft's documentation about the ticket's subject. Free, so it searches by itself. */
 function WebArticles({ ticketUuid, subject }) {
-  const [askedAi, setAskedAi] = useState(false)
-  const free = useSearch(`/tickets/${ticketUuid}/ai/learn-articles`, subject, true)
-  const ai = useSearch(`/tickets/${ticketUuid}/ai/web-articles`, subject, askedAi)
-  const heading = 'text-[10px] font-bold t-sub uppercase tracking-wider'
+  const found = useSearch(`/tickets/${ticketUuid}/learn-articles`, subject)
 
   return (
     <section aria-label="From the web" aria-live="polite" className="mt-3 pt-3 border-t border-glass">
-      <h4 className={heading}>From Microsoft Learn</h4>
-      <FoundPages search={free} empty="No Microsoft article found for this subject." />
-      {free.result?.ai_available && !askedAi && (
-        <button type="button" onClick={() => setAskedAi(true)}
-          className="mt-2 px-2.5 py-1 rounded-md border border-glass text-[11px] t-main hover:bg-black/5 dark:hover:bg-white/10">
-          Search the whole web with AI
-        </button>
-      )}
-      {askedAi && (
-        <div className="mt-3">
-          <h4 className={heading}>From the web (AI)</h4>
-          <FoundPages search={ai} empty="No web article found for this ticket." />
-          <p className="text-[10px] t-muted mt-2">AI web search. Check it before you pass it on.</p>
-        </div>
-      )}
+      <h4 className="text-[10px] font-bold t-sub uppercase tracking-wider">From Microsoft Learn</h4>
+      <FoundPages search={found} empty="No Microsoft article found for this subject." />
     </section>
   )
 }

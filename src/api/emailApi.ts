@@ -1,5 +1,5 @@
 import type {
-  AISuggestOut, AISummarizeOut, AISuggestRequest,
+ 
   EmailAccount, EmailAccountCreate, EmailAccountUpdate,
   EmailMessage, EmailRoutingRule, EmailRoutingRuleCreate, EmailRoutingRuleUpdate,
   EmailSignature, EmailSignatureCreate, EmailSignatureUpdate,
@@ -139,16 +139,4 @@ export const emailRoutingApi = {
     request<EmailRoutingRule>(`/routing-rules/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   delete: (id: string) =>
     request<void>(`/routing-rules/${id}`, { method: 'DELETE' }),
-}
-
-// ── AI ────────────────────────────────────────────────────────────────────────
-
-export const emailAIApi = {
-  suggestReply: (data: AISuggestRequest) =>
-    request<AISuggestOut>('/ai/suggest-reply', { method: 'POST', body: JSON.stringify(data) }),
-  summarize: (threadId: string, maxLength?: number) =>
-    request<AISummarizeOut>('/ai/summarize', {
-      method: 'POST',
-      body: JSON.stringify({ thread_id: threadId, max_length: maxLength }),
-    }),
 }

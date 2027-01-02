@@ -270,26 +270,6 @@ export interface EmailRoutingRule {
   updated_at: string
 }
 
-// ── AI ────────────────────────────────────────────────────────────────────────
-
-export interface AISuggestRequest {
-  message_id: string
-  tone?: string
-  language?: string
-  max_length?: number
-}
-
-export interface AISuggestOut {
-  suggestion: string
-  tone: string
-}
-
-export interface AISummarizeOut {
-  summary: string
-  sentiment?: AISentiment
-  key_points: string[]
-}
-
 // ── Filters ───────────────────────────────────────────────────────────────────
 
 export interface ThreadFilters {

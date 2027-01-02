@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
 import {
   Archive, Ban, Inbox, Loader2, Mail, Plus, RefreshCw,
-  Search, Send, Sparkles, Star, Trash2,
+  Search, Send, Star, Trash2,
 } from 'lucide-react'
 import { useEmailStore } from '../../stores/emailStore'
 import { ThreadList } from '../../components/email/ThreadList'
 import { ThreadView } from '../../components/email/ThreadView'
 import { EmailComposer } from '../../components/email/EmailComposer'
-import { AIPanel } from '../../components/email/AIPanel'
 import { AccountSetupModal } from '../../components/email/AccountSetupModal'
 import type { EmailMessage, EmailThread, ThreadFilters } from '../../types/email'
 
@@ -46,8 +45,6 @@ export default function EmailPage() {
   const [mailbox, setMailbox] = useState<Mailbox>('inbox')
   const [selectedAccountId, setSelectedAccountId] = useState<string | undefined>()
   const [searchQuery, setSearchQuery] = useState('')
-  const [showAI, setShowAI] = useState(false)
-  const [aiTargetMsg, setAiTargetMsg] = useState<EmailMessage | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [showAccountSetup, setShowAccountSetup] = useState(false)
 
@@ -101,8 +98,6 @@ export default function EmailPage() {
 
   const handleSelectThread = (thread: EmailThread) => {
     selectThread(thread)
-    setShowAI(false)
-    setAiTargetMsg(null)
   }
 
   const handleReply = (msg: EmailMessage) => {
@@ -127,16 +122,6 @@ export default function EmailPage() {
     if (!activeThread) return
     await updateThread(activeThread.id, { is_trashed: !activeThread.is_trashed })
     loadThreads() // it just left (or re-entered) the current folder — refresh the list
-  }
-
-  const handleOpenAI = (msg: EmailMessage) => {
-    setAiTargetMsg(msg)
-    setShowAI(true)
-  }
-
-  const handleInsertSuggestion = (text: string) => {
-    openComposer(aiTargetMsg || undefined)
-    // The composer will open; user pastes — could be enhanced further
   }
 
   return (
@@ -275,7 +260,6 @@ export default function EmailPage() {
             onArchive={handleArchive}
             onStar={handleStar}
             onTrash={handleTrash}
-            onOpenAIPanel={handleOpenAI}
           />
         ) : (
           <div className="flex flex-col items-center justify-center h-full text-center">
@@ -290,31 +274,6 @@ export default function EmailPage() {
           </div>
         )}
       </div>
-
-      {/* ── AI Panel ── */}
-      {showAI && activeThread && (
-        <aside
-          className="hidden xl:flex flex-col w-72 flex-shrink-0"
-          style={{ borderLeft: '1px solid var(--c-border)' }}
-        >
-          <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: '1px solid var(--c-border)' }}>
-            <div className="flex items-center gap-2">
-              <Sparkles size={14} className="text-indigo-400" />
-              <p className="text-sm font-semibold t-main">AI Assist</p>
-            </div>
-            <button onClick={() => setShowAI(false)} className="t-muted hover:t-main transition-colors text-xs">
-              ✕
-            </button>
-          </div>
-          <div className="flex-1 overflow-y-auto">
-            <AIPanel
-              thread={activeThread}
-              activeMessage={aiTargetMsg}
-              onInsertSuggestion={handleInsertSuggestion}
-            />
-          </div>
-        </aside>
-      )}
 
       {/* ── Add Email Account ── */}
       {showAccountSetup && (

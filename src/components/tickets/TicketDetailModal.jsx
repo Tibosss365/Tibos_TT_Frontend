@@ -24,7 +24,6 @@ import { EmailBody } from './EmailBody'
 import SourceBadge from './SourceBadge'
 import OwnersInput from './OwnersInput'
 import SuggestedArticles from './SuggestedArticles'
-import TicketAi from './TicketAi'
 
 const TIMELINE_STYLES = {
   created:   { dot: 'bg-blue-500',    label: 'Opened' },
@@ -1800,10 +1799,6 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
                 {/* Knowledge articles beside the reply box, where they are used (staff only) */}
                 {!isEndUser && (
                   <div className="flex flex-col gap-4 w-full xl:w-72 flex-shrink-0">
-                    <TicketAi key={liveTicket._uuid} ticket={liveTicket} onUseReply={text => {
-                      setComposeMode('comment')
-                      setComment(prev => prev ? prev + '\n\n' + text : text)
-                    }} />
                     <SuggestedArticles ticket={liveTicket} variant="card" />
                   </div>
                 )}

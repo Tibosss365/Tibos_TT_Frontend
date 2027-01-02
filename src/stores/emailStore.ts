@@ -1,10 +1,10 @@
 import { create } from 'zustand'
 import {
-  emailAccountApi, emailAIApi, emailMessageApi,
+  emailAccountApi, emailMessageApi,
   emailSignatureApi, emailTemplateApi, emailThreadApi,
 } from '../api/emailApi'
 import type {
-  AISuggestOut, AISummarizeOut,
+
   EmailAccount, EmailAccountCreate, EmailAccountUpdate,
   EmailMessage, EmailSignature, EmailSignatureCreate, EmailSignatureUpdate,
   EmailTemplate, EmailTemplateCreate, EmailTemplateUpdate,
@@ -35,11 +35,6 @@ interface EmailState {
   // Signatures
   signatures: EmailSignature[]
   signaturesLoading: boolean
-
-  // AI
-  aiSuggestion: AISuggestOut | null
-  aiSummary: AISummarizeOut | null
-  aiLoading: boolean
 
   // Error
   error: string | null
@@ -79,8 +74,6 @@ interface EmailState {
   deleteSignature: (id: string) => Promise<void>
 
   // AI
-  suggestReply: (messageId: string, tone?: string) => Promise<void>
-  summarizeThread: (threadId: string) => Promise<void>
 
   clearError: () => void
 }
@@ -101,9 +94,6 @@ export const useEmailStore = create<EmailState>((set, get) => ({
   templatesLoading: false,
   signatures: [],
   signaturesLoading: false,
-  aiSuggestion: null,
-  aiSummary: null,
-  aiLoading: false,
   error: null,
 
   // ── Accounts ──────────────────────────────────────────────────────────────
@@ -268,32 +258,6 @@ export const useEmailStore = create<EmailState>((set, get) => ({
   deleteSignature: async (id) => {
     await emailSignatureApi.delete(id)
     set((s) => ({ signatures: s.signatures.filter((x) => x.id !== id) }))
-  },
-
-  // ── AI ────────────────────────────────────────────────────────────────────
-
-  suggestReply: async (messageId, tone = 'professional') => {
-    set({ aiLoading: true, aiSuggestion: null })
-    try {
-      const result = await emailAIApi.suggestReply({ message_id: messageId, tone })
-      set({ aiSuggestion: result })
-    } catch (e: any) {
-      set({ error: e.message })
-    } finally {
-      set({ aiLoading: false })
-    }
-  },
-
-  summarizeThread: async (threadId) => {
-    set({ aiLoading: true, aiSummary: null })
-    try {
-      const result = await emailAIApi.summarize(threadId)
-      set({ aiSummary: result })
-    } catch (e: any) {
-      set({ error: e.message })
-    } finally {
-      set({ aiLoading: false })
-    }
   },
 
   clearError: () => set({ error: null }),

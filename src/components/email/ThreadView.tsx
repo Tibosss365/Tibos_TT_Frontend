@@ -16,7 +16,6 @@ interface Props {
   onArchive: () => void
   onStar: () => void
   onTrash: () => void
-  onOpenAIPanel: (msg: EmailMessage) => void
 }
 
 function fmtDate(iso: string) {
@@ -32,11 +31,10 @@ function fmtSize(bytes: number) {
   return `${(bytes / 1048576).toFixed(1)} MB`
 }
 
-function MessageBubble({ msg, onReply, onForward, onOpenAI }: {
+function MessageBubble({ msg, onReply, onForward }: {
   msg: EmailMessage
   onReply: (m: EmailMessage) => void
   onForward: (m: EmailMessage) => void
-  onOpenAI: (m: EmailMessage) => void
 }) {
   const [expanded, setExpanded] = useState(true)
   const [showHeaders, setShowHeaders] = useState(false)
@@ -153,12 +151,6 @@ function MessageBubble({ msg, onReply, onForward, onOpenAI }: {
             >
               <Forward size={12} /> Forward
             </button>
-            <button
-              onClick={() => onOpenAI(msg)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-indigo-400 hover:bg-indigo-400/10 transition-all"
-            >
-              ✦ AI Assist
-            </button>
           </div>
         </>
       )}
@@ -168,7 +160,7 @@ function MessageBubble({ msg, onReply, onForward, onOpenAI }: {
 
 export function ThreadView({
   thread, messages, loading,
-  onReply, onForward, onArchive, onStar, onTrash, onOpenAIPanel,
+  onReply, onForward, onArchive, onStar, onTrash,
 }: Props) {
   if (loading) {
     return (
@@ -221,7 +213,6 @@ export function ThreadView({
             msg={msg}
             onReply={onReply}
             onForward={onForward}
-            onOpenAI={onOpenAIPanel}
           />
         ))}
       </div>
