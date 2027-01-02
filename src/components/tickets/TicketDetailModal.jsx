@@ -521,6 +521,7 @@ function AttachmentRow({ att, ticketUuid, compact = false }) {
       >
         <FileText size={12} className="t-sub flex-shrink-0" />
         <span className="text-[11px] t-main font-medium truncate max-w-[140px]">{att.filename}</span>
+        {att.internal && <span className="text-[10px] t-sub whitespace-nowrap">· Staff only</span>}
         {downloading
           ? <SpinIcon size={11} className="animate-spin text-indigo-400 flex-shrink-0" />
           : <Download size={11} className="text-indigo-400 opacity-0 group-hover:opacity-100 flex-shrink-0 transition-opacity" />}
@@ -533,7 +534,7 @@ function AttachmentRow({ att, ticketUuid, compact = false }) {
       <FileText size={13} className="t-sub flex-shrink-0" />
       <div className="flex-1 min-w-0">
         <div className="text-xs t-main font-medium truncate">{att.filename}</div>
-        <div className="text-[10px] t-sub">{fmtSize(att.size)}</div>
+        <div className="text-[10px] t-sub">{fmtSize(att.size)}{att.internal && ' · Staff only'}</div>
       </div>
       <button
         onClick={handleDownload}
@@ -1094,7 +1095,7 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
 
   const openReply = (ev, replyAll = false) => {
     setComposeMode('email')
-    setComposeTo(ev.from || liveTicket.email || '')
+    setComposeTo(liveTicket.email || '')
     setComposeCc(replyAll ? (ev.cc || '') : '')
     setComposeBcc('')
     setComposeSubject(ev.subject ? `Re: ${ev.subject}` : `Re: ${liveTicket.subject || ''}`)
@@ -1110,45 +1111,63 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
     setComposeBody(signatureHtml())
   }
 
-  const uploadPendingFiles = async () => {
-    if (composeFiles.length === 0) return
+  // Uploads the chosen files. Gives them back, or null if one failed (they then stay in the box).
+  const uploadPendingFiles = async (internal = false) => {
+    if (composeFiles.length === 0) return []
     setUploading(true)
     try {
-      await Promise.all(composeFiles.map(f => uploadAttachment(ticket._uuid, f)))
-      // refresh attachments in store after upload
+      const saved = await Promise.all(composeFiles.map(f => uploadAttachment(ticket._uuid, f, internal)))
       await fetchTicket(ticket._uuid)
-    } catch {
-      addToast('Some files failed to upload', 'error')
+      setComposeFiles([])
+      return saved
+    } catch (e) {
+      addToast(e.message || 'Some files failed to upload', 'error')
+      return null
     } finally {
       setUploading(false)
-      setComposeFiles([])
     }
   }
 
+  // Bigger requests are refused by Microsoft's mail service
+  const tooBigToMail = () => composeFiles.reduce((sum, f) => sum + f.size, 0) > 3 * 1024 * 1024
+  const MAIL_LIMIT = 'Files in one email can be 3 MB in total'
+
   const handleComment = async () => {
-    if (!comment.trim() && composeFiles.length === 0) return
-    await uploadPendingFiles()
-    if (comment.trim()) {
-      addTimelineEvent(ticket._uuid, {
+    const text = comment.trim()
+    if (!text && composeFiles.length === 0) return
+    const mailing = !isEndUser && sendToCustomer
+    if (mailing && !text) return addToast('Type a message to send with the files', 'error')
+    if (mailing && liveTicket.email && tooBigToMail()) return addToast(MAIL_LIMIT, 'error')
+    const files = await uploadPendingFiles(!isEndUser && !sendToCustomer)
+    if (!files) return
+    if (!text) return addToast('Files added', 'success')
+    try {
+      await addTimelineEvent(ticket._uuid, {
         type: 'comment',
         text: comment,
         author: currentUser?.name || 'Agent',
         sendToCustomer,
+        attachmentIds: mailing ? files.map(f => f.id) : [],
       })
+      setComment('')
+      addToast(mailing ? 'Comment added & emailed to customer' : 'Comment added', 'success')
+    } catch (e) {
+      addToast(e.message || 'Could not add the comment', 'error')
     }
-    setComment('')
-    addToast(sendToCustomer ? 'Comment added & emailed to customer' : 'Comment added', 'success')
   }
 
   const handleSendEmail = async () => {
     if (!composeBody.trim()) return
-    await uploadPendingFiles()
+    if (tooBigToMail()) return addToast(MAIL_LIMIT, 'error')
+    const files = await uploadPendingFiles()
+    if (!files) return
     try {
       await addTimelineEvent(ticket._uuid, {
         text: composeBody,
         sendToCustomer: true,
         cc: composeCc,
         bcc: composeBcc,
+        attachmentIds: files.map(f => f.id),
       })
       setComposeMode('comment')
       setComposeTo(''); setComposeCc(''); setComposeBcc(''); setComposeSubject(''); setComposeBody('')
@@ -1613,7 +1632,7 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
                               <ComposeFileList files={composeFiles} onRemove={removeComposeFile} />
                             )}
                             {composeFiles.length > 0 && (
-                              <p className="text-[11px] t-sub">Files are saved on the ticket. They are not attached to the email.</p>
+                              <p className="text-[11px] t-sub">The files are sent with the email (3 MB in total).</p>
                             )}
 
                             <div className="flex items-center gap-2">
@@ -1711,8 +1730,12 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
                             {composeFiles.length > 0 && (
                               <ComposeFileList files={composeFiles} onRemove={removeComposeFile} />
                             )}
-                            {sendToCustomer && !isEndUser && composeFiles.length > 0 && (
-                              <p className="text-[11px] t-sub">Files are saved on the ticket. They are not attached to the email.</p>
+                            {!isEndUser && composeFiles.length > 0 && (
+                              <p className="text-[11px] t-sub">
+                                {!sendToCustomer ? 'Only support staff can see these files.'
+                                  : liveTicket.email ? 'The files are sent with the email (3 MB in total).'
+                                  : 'This ticket has no email address, so the files are only saved.'}
+                              </p>
                             )}
 
                             <div className="flex items-center justify-between gap-2">

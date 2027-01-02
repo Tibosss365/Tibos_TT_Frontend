@@ -485,6 +485,7 @@ export const useTicketStore = create(
           send_to_customer: event.sendToCustomer ?? false,
           cc: event.cc || undefined,
           bcc: event.bcc || undefined,
+          attachment_ids: event.attachmentIds?.length ? event.attachmentIds : undefined,
         })
         const updated = normalizeTicket(data)
         // Preserve attachments — comment POST response returns [] for attachments

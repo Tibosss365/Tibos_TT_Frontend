@@ -106,10 +106,11 @@ export function attachmentDownloadUrl(ticketUuid, attachmentId) {
 }
 
 /** Upload a file as a ticket attachment. Returns the saved attachment object. */
-export async function uploadAttachment(ticketUuid, file) {
+export async function uploadAttachment(ticketUuid, file, internal = false) {
   const token = getToken()
   const formData = new FormData()
   formData.append('file', file)
+  if (internal) formData.append('internal', 'true')   // staff only
   const res = await fetch(`${BASE}/tickets/${ticketUuid}/attachments`, {
     method: 'POST',
     headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -196,6 +197,7 @@ export function normalizeTicket(t) {
       filename:    a.filename,
       contentType: a.content_type,
       size:        a.size,
+      internal:    !!a.is_internal,
     })),
     // ── Extended fields (migration 030) ────────────────────────────────
     source:          t.source            || 'portal',

@@ -5,49 +5,77 @@ import { useTicketStore } from '../../stores/ticketStore'
 import { useUserStore } from '../../stores/userStore'
 import { useUiStore } from '../../stores/uiStore'
 
-/** Web pages about the ticket's problem, found by AI search. The server searches each ticket once. */
-function WebArticles({ ticketUuid, subject }) {
+// One search about the ticket, started when `run` is true: what came back, or why it did not
+function useSearch(path, subject, run) {
   const [result, setResult] = useState(null)   // null while searching
   const [problem, setProblem] = useState('')
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
+    if (!run) return
     let current = true
     setResult(null)
     setProblem('')
-    api.post(`/tickets/${ticketUuid}/ai/web-articles`, {})
+    api.post(path, {})
       .then(found => { if (current) setResult(found) })
       .catch(e => { if (current) setProblem(e?.message || 'unknown error') })
     return () => { current = false }
-  }, [ticketUuid, subject, attempt])
+  }, [path, subject, run, attempt])
+
+  return { result, problem, retry: () => setAttempt(n => n + 1) }
+}
+
+function FoundPages({ search, empty }) {
+  const { result, problem, retry } = search
+  if (problem) return (
+    <div className="text-[11px] t-muted mt-1.5 leading-snug">
+      <p>Search did not work: {problem}</p>
+      <button type="button" onClick={retry} className="underline mt-1">Try again</button>
+    </div>
+  )
+  if (!result) return <p className="text-[11px] t-muted mt-1.5">Searching…</p>
+  if (!result.articles?.length) return <p className="text-[11px] t-muted mt-1.5">{empty}</p>
+  return (
+    <>
+      {result.summary && <p className="text-[11px] t-main mt-1.5 leading-snug whitespace-pre-wrap break-words">{result.summary}</p>}
+      <ul className="flex flex-col gap-1.5 mt-2">
+        {result.articles.filter(a => /^https?:\/\//i.test(a.url)).map(a => (
+          <li key={a.url} className="text-xs break-words">
+            <a href={a.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+              {a.title}<ExternalLink size={11} className="inline ml-1 -mt-0.5" aria-label="opens in a new tab" />
+            </a>
+            <span className="block text-[10px] t-muted break-all">{a.community ? 'Community answer' : new URL(a.url).hostname}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+/** Pages on the web about the ticket's problem. Microsoft's search is free and runs by itself;
+ *  the AI search of the whole web costs money, so it waits for a click. */
+function WebArticles({ ticketUuid, subject }) {
+  const [askedAi, setAskedAi] = useState(false)
+  const free = useSearch(`/tickets/${ticketUuid}/ai/learn-articles`, subject, true)
+  const ai = useSearch(`/tickets/${ticketUuid}/ai/web-articles`, subject, askedAi)
+  const heading = 'text-[10px] font-bold t-sub uppercase tracking-wider'
 
   return (
     <section aria-label="From the web" aria-live="polite" className="mt-3 pt-3 border-t border-glass">
-      <h4 className="text-[10px] font-bold t-sub uppercase tracking-wider">From the web</h4>
-      {problem ? (
-        <div className="text-[11px] t-muted mt-1.5 leading-snug">
-          <p>Web search did not work: {problem}</p>
-          <button type="button" onClick={() => setAttempt(n => n + 1)} className="underline mt-1">Try again</button>
-        </div>
-      ) : !result ? (
-        <p className="text-[11px] t-muted mt-1.5">Searching the web…</p>
-      ) : !result.articles?.length ? (
-        <p className="text-[11px] t-muted mt-1.5">No web article found for this ticket.</p>
-      ) : (
-        <>
-          {result.summary && <p className="text-[11px] t-main mt-1.5 leading-snug whitespace-pre-wrap break-words">{result.summary}</p>}
-          <ul className="flex flex-col gap-1.5 mt-2">
-            {result.articles.filter(a => /^https?:\/\//i.test(a.url)).map(a => (
-              <li key={a.url} className="text-xs break-words">
-                <a href={a.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
-                  {a.title}<ExternalLink size={11} className="inline ml-1 -mt-0.5" aria-label="opens in a new tab" />
-                </a>
-                <span className="block text-[10px] t-muted break-all">{new URL(a.url).hostname}</span>
-              </li>
-            ))}
-          </ul>
+      <h4 className={heading}>From Microsoft Learn</h4>
+      <FoundPages search={free} empty="No Microsoft article found for this subject." />
+      {free.result?.ai_available && !askedAi && (
+        <button type="button" onClick={() => setAskedAi(true)}
+          className="mt-2 px-2.5 py-1 rounded-md border border-glass text-[11px] t-main hover:bg-black/5 dark:hover:bg-white/10">
+          Search the whole web with AI
+        </button>
+      )}
+      {askedAi && (
+        <div className="mt-3">
+          <h4 className={heading}>From the web (AI)</h4>
+          <FoundPages search={ai} empty="No web article found for this ticket." />
           <p className="text-[10px] t-muted mt-2">AI web search. Check it before you pass it on.</p>
-        </>
+        </div>
       )}
     </section>
   )
@@ -111,7 +139,7 @@ export default function SuggestedArticles({ ticket, variant = 'panel' }) {
   const outline = 'flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-glass text-[11px] t-main hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-40'
 
   const web = !['resolved', 'closed'].includes(ticket.status) && (
-    <WebArticles ticketUuid={ticket._uuid} subject={ticket.subject} />
+    <WebArticles key={ticket._uuid} ticketUuid={ticket._uuid} subject={ticket.subject} />
   )
 
   // The card is always there for staff, so "nothing found" never looks like "feature missing".
