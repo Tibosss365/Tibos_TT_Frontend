@@ -8,6 +8,8 @@ export default function Login() {
   const [form, setForm]       = useState({ username: '', password: '' })
   const [showPw, setShowPw]   = useState(false)
   const [error, setError]     = useState('')
+  const [needsCode, setNeedsCode] = useState(false)
+  const [code, setCode]       = useState('')
   const [loading, setLoading] = useState(false)
   const [ssoInfo, setSsoInfo] = useState(null)   // { enabled, provider, label }
   const [ssoLoading, setSsoLoading] = useState(false)
@@ -60,11 +62,13 @@ export default function Login() {
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!form.username || !form.password) { setError('Please enter your credentials'); return }
+    if (needsCode && !code.trim()) { setError('Enter the code from your authenticator app'); return }
     setLoading(true)
     setError('')
-    const result = await login(form.username, form.password)
+    const result = await login(form.username, form.password, needsCode ? code.replace(/\s/g, '') : undefined)
     setLoading(false)
     if (result.success) navigate(result.role === 'user' ? '/tickets/my-portal' : '/dashboard')
+    else if (result.needsCode) setNeedsCode(true)
     else setError(result.error)
   }
 
@@ -150,7 +154,7 @@ export default function Login() {
                 <input
                   type="text"
                   value={form.username}
-                  onChange={e => setForm(f => ({ ...f, username: e.target.value }))}
+                  onChange={e => { setForm(f => ({ ...f, username: e.target.value })); setNeedsCode(false); setCode('') }}
                   className="glass-input w-full pl-9"
                   placeholder="Enter username"
                   autoComplete="username"
@@ -165,7 +169,7 @@ export default function Login() {
                 <input
                   type={showPw ? 'text' : 'password'}
                   value={form.password}
-                  onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
+                  onChange={e => { setForm(f => ({ ...f, password: e.target.value })); setNeedsCode(false); setCode('') }}
                   className="glass-input w-full pl-9 pr-10"
                   placeholder="Enter password"
                   autoComplete="current-password"
@@ -177,6 +181,19 @@ export default function Login() {
               </div>
             </div>
 
+            {needsCode && (
+              <div>
+                <label htmlFor="totp-code" className="block text-xs font-medium t-muted mb-1.5">Two-step verification code</label>
+                <input
+                  id="totp-code" type="text" autoFocus autoComplete="one-time-code" maxLength={16}
+                  value={code} onChange={e => setCode(e.target.value)}
+                  className="glass-input w-full tracking-widest"
+                  placeholder="6-digit code"
+                />
+                <p className="text-[11px] t-sub mt-1.5">From your authenticator app. Lost it? Type one of your backup codes.</p>
+              </div>
+            )}
+
             <button type="submit" disabled={loading}
               className="btn-primary w-full py-3 mt-2 rounded-xl text-sm disabled:opacity-50">
               {loading ? (
@@ -184,7 +201,7 @@ export default function Login() {
                   <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                   Signing in…
                 </span>
-              ) : 'Sign in'}
+              ) : needsCode ? 'Verify and sign in' : 'Sign in'}
             </button>
           </form>
         </div>

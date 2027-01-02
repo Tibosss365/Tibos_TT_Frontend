@@ -12,9 +12,13 @@ export const useUserStore = create(
       loginSessionId: null,
       dbSessionId:    null,
 
-      login: async (username, password) => {
+      // `code` is only given on the second step of a 2FA sign-in
+      login: async (username, password, code) => {
         try {
-          const data = await api.post('/auth/login', { username, password })
+          const twoFactor = code && (/^\d{6}$/.test(code) ? { totp_code: code } : { backup_code: code })
+          const data = twoFactor
+            ? await api.post('/auth/login/2fa', { username, password, ...twoFactor })
+            : await api.post('/auth/login', { username, password })
           if (!data?.access_token) throw new Error('Invalid response from server')
           set({ currentUser: data.user, token: data.access_token, isLoggedIn: true })
           // Record login session in localStorage (for local tab tracking)
@@ -26,6 +30,7 @@ export const useUserStore = create(
           set({ loginSessionId: sessionId, dbSessionId: data.session_id || null })
           return { success: true, role: data.user?.role }
         } catch (e) {
+          if (e.message === 'totp_required') return { success: false, needsCode: true }
           return { success: false, error: e.message }
         }
       },

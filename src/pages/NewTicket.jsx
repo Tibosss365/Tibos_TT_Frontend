@@ -16,7 +16,7 @@ import { RichDescription } from '../components/tickets/RichDescription'
 import ticketIssueTemplates from '../data/ticketIssueTemplates.json'
 import workbookTicketIssues from '../data/workbookTicketIssues.json'
 import ticketCategories from '../data/ticketCategories.json'
-import { api } from '../api/client'
+import { api, uploadAttachment } from '../api/client'
 import { getHistorySubjectSuggestions, normalizeTicketSubject } from '../utils/historyTicketTemplates'
 
 const EMPTY = { company: '', contactName: '', email: '', phone: '', subject: '', category: '', subcategory: '', priority: 'medium', description: '', asset: '', group_id: '', type: 'request', assignee: '', owners: [] }
@@ -493,6 +493,7 @@ export default function NewTicket() {
 
   const addFiles = (files) => {
     const incoming = Array.from(files).filter(f => f.size <= 10 * 1024 * 1024) // 10 MB limit
+    if (incoming.length < files.length) addToast('Files over 10 MB were not added', 'error')
     setAttachments(prev => {
       const existing = new Set(prev.map(f => f.name + f.size))
       return [...prev, ...incoming.filter(f => !existing.has(f.name + f.size))]
@@ -530,8 +531,12 @@ export default function NewTicket() {
         ...customFieldValues,
         ...(form.subcategory ? { subcategory: form.subcategory } : {}),
       }
-      await addTicket({ ...form, attachments, tags, customFieldData: mergedCustomFieldData })
-      addToast('Ticket Submitted', 'success')
+      const created = await addTicket({ ...form, tags, customFieldData: mergedCustomFieldData })
+      // The ticket exists from here on, so a failed file must not look like a failed ticket
+      const uploads = await Promise.allSettled(attachments.map(f => uploadAttachment(created._uuid, f)))
+      const failed = attachments.filter((_, i) => uploads[i].status === 'rejected')
+      if (failed.length) addToast(`Ticket submitted, but not attached: ${failed.map(f => f.name).join(', ')}`, 'error')
+      else addToast('Ticket Submitted', 'success')
       navigate(isEndUser ? '/tickets/my-portal' : '/tickets/mine')
     } catch (err) {
       const msg = err.message || 'Failed to submit ticket'

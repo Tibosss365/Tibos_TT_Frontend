@@ -1611,6 +1611,9 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
                             {composeFiles.length > 0 && (
                               <ComposeFileList files={composeFiles} onRemove={removeComposeFile} />
                             )}
+                            {composeFiles.length > 0 && (
+                              <p className="text-[11px] t-sub">Files are saved on the ticket. They are not attached to the email.</p>
+                            )}
 
                             <div className="flex items-center gap-2">
                               <button
@@ -1706,6 +1709,9 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
                             {/* Attached files preview */}
                             {composeFiles.length > 0 && (
                               <ComposeFileList files={composeFiles} onRemove={removeComposeFile} />
+                            )}
+                            {sendToCustomer && !isEndUser && composeFiles.length > 0 && (
+                              <p className="text-[11px] t-sub">Files are saved on the ticket. They are not attached to the email.</p>
                             )}
 
                             <div className="flex items-center justify-between gap-2">

@@ -115,7 +115,7 @@ export async function uploadAttachment(ticketUuid, file) {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     body: formData,
   })
-  if (!res.ok) throw new Error('Upload failed')
+  if (!res.ok) throw new Error((await res.json().catch(() => null))?.detail || 'Upload failed')
   return await res.json()
 }
 
