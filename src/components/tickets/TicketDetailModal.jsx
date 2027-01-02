@@ -19,6 +19,7 @@ import { RichDescription } from './RichDescription'
 import { STATUSES, PRIORITIES, TICKET_TYPES, TICKET_TYPE_META, fmtDateTime, fmtDate, timeAgo, getSlaInfo, getSlaRemainingSeconds, fmtSlaSeconds, getTicketSubcategory, getSubcategoriesForCategory, getMergedCategories } from '../../utils/ticketUtils'
 import { useT } from '../../utils/i18n'
 import { looksLikeHtml, htmlToText } from '../../utils/htmlContent'
+import { safeHtml } from '../../utils/sanitizeHtml'
 import { EmailBody } from './EmailBody'
 import SourceBadge from './SourceBadge'
 import OwnersInput from './OwnersInput'
@@ -1495,7 +1496,7 @@ export function TicketDetailModal({ ticket, onClose, conversationOnly = false })
                                   {style.label && <span className="text-[10px] t-sub opacity-60">· {style.label}</span>}
                                   <span className="text-[10px] t-sub opacity-60 ml-auto">{timeAgo(ev.ts)}</span>
                                 </div>
-                                <div className="text-xs t-main leading-relaxed" dangerouslySetInnerHTML={{ __html: ev.text }} />
+                                <div className="text-xs t-main leading-relaxed" dangerouslySetInnerHTML={{ __html: safeHtml(ev.text) }} />
                               </div>
                             </div>
                           )

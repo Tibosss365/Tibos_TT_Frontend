@@ -3,6 +3,8 @@
 // conditional comments, @font-face noise and an "external email" caution
 // banner that must not leak into the app.
 
+import { safeHtml } from './sanitizeHtml'
+
 // External-email warning banners added by mail gateways — removed on render.
 const CAUTION_RE = /this is an external email|caution[\s\S]{0,40}suspicious|external email and has a suspicious/i
 
@@ -80,7 +82,8 @@ function cleanEmailHtmlUncached(html) {
 
   // Collapse 3+ consecutive line breaks into one.
   s = s.replace(/(?:\s*<br\s*\/?>\s*){3,}/gi, '<br/><br/>')
-  return s.trim()
+  // The replacements above only tidy up; this is what removes code
+  return safeHtml(s.trim())
 }
 
 /**

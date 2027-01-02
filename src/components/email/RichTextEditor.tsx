@@ -3,6 +3,7 @@ import {
   Bold, Italic, Underline, List, ListOrdered,
   Link, Image, AlignLeft, AlignCenter, AlignRight, Code,
 } from 'lucide-react'
+import { safeHtml } from '../../utils/sanitizeHtml'
 
 interface Props {
   value: string
@@ -42,7 +43,7 @@ export function RichTextEditor({ value, onChange, placeholder = 'Write your mess
   // Sync incoming value on mount only
   useEffect(() => {
     if (editorRef.current && editorRef.current.innerHTML !== value) {
-      editorRef.current.innerHTML = value
+      editorRef.current.innerHTML = safeHtml(value)
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 

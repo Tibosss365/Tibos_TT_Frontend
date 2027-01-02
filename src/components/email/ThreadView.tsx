@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import type { EmailMessage, EmailThread } from '../../types/email'
 import { DELIVERY_META, SENTIMENT_META } from '../../types/email'
+import { safeHtml } from '../../utils/sanitizeHtml'
 
 interface Props {
   thread: EmailThread
@@ -108,7 +109,7 @@ function MessageBubble({ msg, onReply, onForward, onOpenAI }: {
               {msg.body_html ? (
                 <div
                   className="prose prose-sm dark:prose-invert max-w-none email-body"
-                  dangerouslySetInnerHTML={{ __html: msg.body_html }}
+                  dangerouslySetInnerHTML={{ __html: safeHtml(msg.body_html) }}
                 />
               ) : (
                 <pre className="whitespace-pre-wrap font-sans text-sm">{msg.body_text}</pre>

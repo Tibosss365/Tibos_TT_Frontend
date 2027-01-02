@@ -1,6 +1,7 @@
 import { useRef, useEffect } from 'react'
 import { Bold, Italic, Underline, List, ListOrdered, Link2 } from 'lucide-react'
 import { cleanEmailHtml } from '../../utils/htmlContent'
+import { safeHtml } from '../../utils/sanitizeHtml'
 
 // Decode quoted-printable (common in .eml bodies): soft line-breaks + =XX hex.
 function qpDecode(s) {
@@ -39,7 +40,7 @@ export function RichDescription({ value, onChange, placeholder = '', className =
   // while typing — only writes when the value genuinely differs.
   useEffect(() => {
     const el = ref.current
-    if (el && (value || '') !== el.innerHTML) el.innerHTML = value || ''
+    if (el && (value || '') !== el.innerHTML) el.innerHTML = safeHtml(value)
   }, [value])
 
   const emit = () => {
@@ -80,7 +81,7 @@ export function RichDescription({ value, onChange, placeholder = '', className =
       e.preventDefault()
       try {
         const body = extractEmailBody(await file.text())
-        if (ref.current) { ref.current.innerHTML = body; emit() }
+        if (ref.current) { ref.current.innerHTML = safeHtml(body); emit() }
       } catch { /* ignore unreadable files */ }
     }
     // .msg (Outlook binary) can't be parsed in the browser — user should paste instead.

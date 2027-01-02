@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Loader2, Search, X } from 'lucide-react'
 import { useKnowledgeSearch } from '../../hooks/useKnowledgeSearch'
 import type { SearchHit } from '../../types/knowledge'
+import { safeHtml } from '../../utils/sanitizeHtml'
 
 interface Props {
   language?: string
@@ -112,7 +113,7 @@ export function SearchBar({ language, categoryId, onSelectHit, onViewAll, placeh
                     {hit.headline && (
                       <span
                         className="text-[11px] t-muted mt-1 line-clamp-2 leading-relaxed [&_mark]:bg-amber-400/30 [&_mark]:text-amber-300 [&_mark]:rounded"
-                        dangerouslySetInnerHTML={{ __html: hit.headline }}
+                        dangerouslySetInnerHTML={{ __html: safeHtml(hit.headline) }}
                       />
                     )}
                   </button>

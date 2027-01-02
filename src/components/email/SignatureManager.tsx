@@ -3,6 +3,7 @@ import { Check, Edit2, Loader2, Plus, Star, Trash2, X } from 'lucide-react'
 import { useEmailStore } from '../../stores/emailStore'
 import { RichTextEditor } from './RichTextEditor'
 import type { EmailSignature } from '../../types/email'
+import { safeHtml } from '../../utils/sanitizeHtml'
 
 interface Props {
   selectedId?: string
@@ -93,7 +94,7 @@ export function SignatureManager({ selectedId, onSelect, compact = false }: Prop
                 </div>
                 <div
                   className="text-xs t-muted mt-1 line-clamp-1"
-                  dangerouslySetInnerHTML={{ __html: sig.body_html }}
+                  dangerouslySetInnerHTML={{ __html: safeHtml(sig.body_html) }}
                 />
               </div>
               <div className="flex items-center gap-1 flex-shrink-0">
