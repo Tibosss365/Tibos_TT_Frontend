@@ -120,6 +120,18 @@ export async function uploadAttachment(ticketUuid, file, internal = false) {
   return await res.json()
 }
 
+function saveThroughApp(filename, blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      window.TibosApp.saveFile(filename, String(reader.result).split(',')[1] || '', blob.type || 'application/octet-stream')
+      resolve()
+    }
+    reader.onerror = reject
+    reader.readAsDataURL(blob)
+  })
+}
+
 /** Download an attachment by fetching as blob and triggering browser save. */
 export async function downloadAttachment(ticketUuid, attachmentId, filename) {
   const token = getToken()
@@ -128,6 +140,8 @@ export async function downloadAttachment(ticketUuid, attachmentId, filename) {
   })
   if (!res.ok) throw new Error('Download failed')
   const blob = await res.blob()
+  // A page inside an app window cannot save a file itself; the technician app does it
+  if (window.TibosApp?.saveFile) return saveThroughApp(filename, blob)
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url

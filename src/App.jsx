@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { Layout } from './components/layout/Layout'
 const Login = lazy(() => import('./pages/Login'))
+const TechHome = lazy(() => import('./pages/TechHome'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const CompanyDashboard = lazy(() => import('./pages/CompanyDashboard'))
 const AllTickets = lazy(() => import('./pages/AllTickets'))
@@ -23,10 +24,12 @@ import { useUserStore } from './stores/userStore'
 import { useSessionTimeout } from './hooks/useSessionTimeout'
 import { UpdateNotice } from './components/UpdateNotice'
 import { LANGUAGES } from './locales/translations'
+import { inTechApp } from './utils/techApp'
 
 function DefaultRedirect() {
   const role = useUserStore(s => s.currentUser?.role)
-  return <Navigate to={role === 'user' ? '/tickets/my-portal' : '/dashboard'} replace />
+  const home = inTechApp() ? '/tech' : '/dashboard'
+  return <Navigate to={role === 'user' ? '/tickets/my-portal' : home} replace />
 }
 
 function StaffOnly({ children }) {
@@ -64,6 +67,7 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route element={<Layout />}>
         <Route index element={<DefaultRedirect />} />
+        <Route path="/tech"              element={<StaffOnly><TechHome /></StaffOnly>} />
         <Route path="/dashboard"         element={<StaffOnly><Dashboard /></StaffOnly>} />
         <Route path="/companies"         element={<StaffOnly><CompanyDashboard /></StaffOnly>} />
         <Route path="/tickets"           element={<StaffOnly><AllTickets /></StaffOnly>} />

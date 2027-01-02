@@ -9,8 +9,11 @@ import { useTicketStore } from '../../stores/ticketStore'
 import { useAdminStore } from '../../stores/adminStore'
 import { useNotificationStore } from '../../stores/notificationStore'
 import { useUiStore } from '../../stores/uiStore'
+import { inTechApp } from '../../utils/techApp'
 const TicketDetailModal = lazy(() => import('../tickets/TicketDetailModal').then(module => ({ default: module.TicketDetailModal })))
-const TICKET_DATA_PATHS = new Set(['/dashboard', '/tickets', '/tickets/mine', '/companies'])
+const TICKET_DATA_PATHS = new Set(['/dashboard', '/tickets', '/tickets/mine', '/companies', '/tech'])
+// The only pages inside the technician app
+const APP_PAGES = /^\/(tech|tickets\/new|tickets\/my-portal|knowledge)(\/|$)/
 
 export function Layout() {
   const { isLoggedIn, token } = useUserStore()
@@ -114,7 +117,7 @@ export function Layout() {
 
     const path = location.pathname
     const needsTicketData = TICKET_DATA_PATHS.has(path)
-    const needsReferenceData = ['/dashboard', '/tickets', '/tickets/mine', '/tickets/new'].includes(path)
+    const needsReferenceData = ['/dashboard', '/tickets', '/tickets/mine', '/tickets/new', '/tech'].includes(path)
     if (needsTicketData && !ticketsLoaded) fetchTickets()
     if (needsReferenceData) {
       fetchAgents()
@@ -166,7 +169,21 @@ export function Layout() {
     return () => { cancelled = true }
   }, [isLoggedIn, token])
 
+  // The app's Back button closes an open ticket before it leaves the page
+  useEffect(() => {
+    window.__appBack = () => {
+      if (!useUiStore.getState().activeModal) return false
+      useUiStore.getState().closeModal()
+      const u = new URL(window.location.href)
+      ;['ticket', 'tab', 'mode'].forEach(k => u.searchParams.delete(k))
+      window.history.replaceState(window.history.state, '', u)
+      return true
+    }
+    return () => { delete window.__appBack }
+  }, [])
+
   if (!isLoggedIn) return <Navigate to="/login" replace />
+  if (inTechApp() && !APP_PAGES.test(location.pathname)) return <Navigate to="/tech" replace />
 
   return (
     <div

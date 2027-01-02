@@ -10,6 +10,7 @@ import { useAdminStore }  from '../../stores/adminStore'
 import { useTicketStore } from '../../stores/ticketStore'
 import { useT }           from '../../utils/i18n'
 import { HelpModal }      from './HelpModal'
+import { inTechApp }      from '../../utils/techApp'
 
 // Same pages as before, grouped by what they are for.
 const GROUPS = [
@@ -34,6 +35,16 @@ const GROUPS = [
   { title: 'navSetup', items: [
     { to: '/admin',             icon: Settings,        key: 'admin',        adminOnly: true, color: 'text-teal-400' },
     { to: '/deleted',           icon: Trash2,          key: 'deletedItems', staffOnly: true, color: 'text-rose-400', badge: 'deleted' },
+  ] },
+]
+
+// The technician app shows only what is used from a phone
+const APP_GROUPS = [
+  { items: [
+    { to: '/tech',              icon: Ticket,          key: 'myTickets',    staffOnly: true, color: 'text-sky-400' },
+    { to: '/tickets/new',       icon: PlusCircle,      key: 'submitTicket',                  color: 'text-emerald-400' },
+    { to: '/tickets/my-portal', icon: Ticket,          key: 'myTickets',    userOnly: true,  color: 'text-sky-400' },
+    { to: '/knowledge',         icon: BookOpen,        key: 'knowledge',    staffOnly: true, color: 'text-amber-400' },
   ] },
 ]
 
@@ -96,7 +107,7 @@ export function Sidebar() {
 
       {/* Nav */}
       <nav className="flex-1 px-2 py-3 overflow-y-auto">
-        {GROUPS.map((group, i) => {
+        {(inTechApp() ? APP_GROUPS : GROUPS).map((group, i) => {
           const items = group.items.filter(n =>
             (!n.adminOnly || isAdmin) && (!n.staffOnly || isStaff) && (!n.userOnly || isEndUser))
           if (!items.length) return null

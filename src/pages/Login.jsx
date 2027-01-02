@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Zap, Eye, EyeOff, Lock, User, Shield } from 'lucide-react'
 import { useUserStore } from '../stores/userStore'
-import { fetchSSOPublic, redirectToSSOLogin } from '../api/client'
+import { api, fetchSSOPublic, redirectToSSOLogin } from '../api/client'
 
 export default function Login() {
   const [form, setForm]       = useState({ username: '', password: '' })
@@ -27,6 +27,21 @@ export default function Login() {
     const ssoToken = params.get('sso_token')
     const ssoUser  = params.get('sso_user')
     const ssoError = params.get('sso_error')
+
+    // The technician app signs in with Microsoft in the browser and comes back with a
+    // one-time code; the secret it kept is after the #, which is never sent to a server
+    const appCode = params.get('app_code')
+    if (appCode) {
+      const verifier = new URLSearchParams(window.location.hash.slice(1)).get('v') || ''
+      window.history.replaceState({}, '', '/login')
+      api.post('/auth/sso/app-token', { code: appCode, verifier })
+        .then(({ access_token, user }) => {
+          setFromSSO(access_token, user)
+          navigate(user.role === 'user' ? '/tickets/my-portal' : '/tech', { replace: true })
+        })
+        .catch(e => setError(e.message || 'Sign-in did not finish. Please try again.'))
+      return
+    }
 
     if (ssoError) {
       const messages = {
